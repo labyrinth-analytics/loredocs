@@ -267,6 +267,25 @@ def count_doc_auto_links(conn: sqlite3.Connection, doc_id: str) -> int:
     ).fetchone()[0]
 
 
+# SH-106862 #5: the per-doc fan-out cap counted only doc-as-target rows, so a
+# link whose row points doc->session (the doc as source endpoint) was invisible
+# to it. Count the document endpoint in EITHER direction, mirroring the auto
+# cap's either-direction rule (_DOC_AUTO_LINK_ENDPOINTS), so a doc cannot be
+# fanned out past the cap through reverse-direction rows.
+_DOC_LINK_EITHER_WHERE_SQL = "(" + " OR ".join(
+    f"({predicate} AND {doc_id} = ?)"
+    for predicate, doc_id in _DOC_AUTO_LINK_ENDPOINTS
+) + ")"
+
+
+def count_doc_links_either_direction(conn: sqlite3.Connection, doc_id: str) -> int:
+    """Number of cross-product links on ``doc_id``, both directions."""
+    return conn.execute(
+        f"SELECT COUNT(*) FROM cross_product_links WHERE {_DOC_LINK_EITHER_WHERE_SQL}",
+        (doc_id, doc_id),
+    ).fetchone()[0]
+
+
 def doc_auto_links_lowest_first(
     conn: sqlite3.Connection, doc_id: str, limit: Optional[int] = None
 ) -> List[sqlite3.Row]:
@@ -301,6 +320,10 @@ FIND_RELATED_MAX_RESULTS = 15
 
 # File size limits (bytes)
 MAX_FILE_SIZE = 30 * 1024 * 1024  # 30 MB per file (matches Claude Projects)
+# Decompressed-size cap for a single worksheet XML member during the formula
+# scan (SH-106862 #1). Real worksheets are a few MB; this only bounds a
+# crafted zip-bomb member.
+_XLSX_MEMBER_MAX_UNCOMPRESSED = 128 * 1024 * 1024  # 128 MB per worksheet XML
 
 
 # ---------------------------------------------------------------------------
@@ -412,15 +435,43 @@ def _xlsx_has_formulas(file_path: Path) -> bool:
 
     A raw byte scan of the zip members is far cheaper than a second XML parse,
     so the formula fallback pass in _extract_xlsx only runs when it can
-    change the output.
+    change the output. Each worksheet member is streamed in fixed chunks (not
+    read whole via zf.read) and stops at a decompressed-byte cap, so a crafted
+    .xlsx whose worksheet XML decompresses to an absurd size cannot exhaust
+    memory (SH-106862 #1).
     """
     import zipfile
     with zipfile.ZipFile(str(file_path)) as zf:
         for name in zf.namelist():
             if name.startswith("xl/worksheets/") and name.endswith(".xml"):
-                blob = zf.read(name)
-                if b"<f>" in blob or b"<f " in blob:
+                if _zip_member_has_formula(zf, name, _XLSX_MEMBER_MAX_UNCOMPRESSED):
                     return True
+    return False
+
+
+def _zip_member_has_formula(zf, name: str, max_bytes: int) -> bool:
+    """Stream zip member ``name`` and return True when it holds a formula tag.
+
+    Reads fixed-size chunks so the member is never fully materialized in
+    memory, and returns False (no formula) once ``max_bytes`` decompressed
+    bytes have been scanned -- a bounded degrade for an absurdly large
+    worksheet member. The two-byte tail carries across chunk boundaries so a
+    ``<f>`` / ``<f `` tag split between chunks is still detected.
+    """
+    tail = b""
+    total = 0
+    with zf.open(name) as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                return False
+            blob = tail + chunk
+            if b"<f>" in blob or b"<f " in blob:
+                return True
+            tail = blob[-2:]
     return False
 
 
@@ -4796,7 +4847,14 @@ class VaultStorage:
                     if result:
                         imported.append(result)
                         _note_extraction_warning(result)
-                except Exception:
+                except Exception as exc:
+                    # SH-106862 #4: a new-file add failure must surface in
+                    # `errors`, not vanish. The changed-file path already
+                    # records its failures; this branch did not.
+                    errors.append({
+                        "original_filename": file_path.name,
+                        "error": str(exc),
+                    })
                     continue
 
         # Batch the deferred index + auto-link work (SH-104967): one pass for
@@ -5454,10 +5512,7 @@ class VaultStorage:
 
             # Check fan-out cap per doc only for new rows (SH-104537: prevent unbounded growth, max 11,739 in WG-32)
             if existing_row is None:
-                link_count = conn.execute(
-                    "SELECT COUNT(*) FROM cross_product_links WHERE target_product = 'loredocs' AND target_id = ?",
-                    (doc_id,)
-                ).fetchone()[0]
+                link_count = count_doc_links_either_direction(conn, doc_id)
                 if link_count >= _CROSS_LINK_CAP_PER_DOC:
                     return {
                         "ok": False,
@@ -5709,6 +5764,10 @@ class VaultStorage:
             raise RuntimeError(f"backup failed: {exc}") from exc
         finally:
             src.close()
+        # SH-106862 #3: sqlite3.connect creates the backup with the process
+        # umask (typically 0644). The live DB is 0600; keep the backup (which
+        # holds the same contents) equally private.
+        dest.chmod(0o600)
         return dest
 
     def _check_loreconvo_for_maintenance(self):

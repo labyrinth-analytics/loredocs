@@ -36,7 +36,7 @@ from .storage import (
     _CROSS_LINK_EMBEDDING_MODEL,
     HistoryDivergedError, RecoveryAbortedError, DocumentLockedError,
     LockUnusableError, HistoryBudgetExceededError,
-    RICH_DOCUMENT_SUFFIXES, extraction_supported,
+    RICH_DOCUMENT_SUFFIXES, extraction_supported, MAX_FILE_SIZE,
 )
 from .tiers import (
     LOREDOCS_UPGRADE_URL,
@@ -1283,6 +1283,20 @@ def _read_document_file(path: str):
     (stored as plain text; the caller keeps its default filename/extension).
     """
     src = Path(path)
+    try:
+        size = src.stat().st_size
+    except FileNotFoundError:
+        return None, None, f"Error: File not found at path '{path}'"
+    except OSError as exc:
+        return None, None, f"Error: Could not read file '{path}': {exc}"
+    # SH-106862 #2: read_bytes() would pull an arbitrarily large file into
+    # memory before add_document's own size check could reject it. Reject here
+    # at the same MAX_FILE_SIZE bound.
+    if size > MAX_FILE_SIZE:
+        return None, None, (
+            f"Error: File '{path}' exceeds the maximum size "
+            f"({MAX_FILE_SIZE // (1024 * 1024)} MB)."
+        )
     try:
         data = src.read_bytes()
     except FileNotFoundError:
