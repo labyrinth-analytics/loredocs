@@ -9,6 +9,20 @@ none has been reconstructed.
 
 ## v0.1.35 (2026-11-20)
 
+### Fixed: vault_update_doc stores content byte-for-byte (SH-106820)
+
+- `server.DocUpdateInput` uses Pydantic's model-wide `str_strip_whitespace`
+  for doc_id/name/notes; it also stripped `content`, so an update that sent a
+  trailing newline stored one byte less than `vault_add_doc` would have
+  (Codex cross-vendor check, 2026-11-19: 2446 stored for 2447 sent). The
+  `content` field now opts out via `StringConstraints(strip_whitespace=False)`;
+  identifier fields still strip.
+- `tests/test_doc_content_round_trip.py` sends content with and without a
+  trailing newline, and with leading/trailing blank lines, through both
+  `vault_add_doc` and `vault_update_doc`, and compares stored bytes,
+  `vault_get_doc` text, and `file_size_bytes` against what was sent. Fails
+  on the pre-fix model (2 of 7 red).
+
 ### Fixed: idle backstop hard-exit off by default (SH-106311, SH-106334, SH-106456)
 
 - `server.app_lifespan` passes `backstop_env_var=None` to

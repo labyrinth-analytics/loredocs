@@ -26,10 +26,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from mcp.server.fastmcp import FastMCP, Context
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .storage import (
     VaultStorage, CROSS_LINK_SCHEMA_VERSION, discover_product_db, DiscoveryError,
@@ -1403,7 +1403,13 @@ class DocUpdateInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
 
     doc_id: str = Field(..., description="Document ID to update", min_length=1)
-    content: Optional[str] = Field(default=None, description="New text content (previous version will be saved automatically)")
+    # SH-106820: the model-wide str_strip_whitespace above is for identifier
+    # and metadata fields. Document content is stored byte-for-byte, exactly
+    # as vault_add_doc stores it, so it opts out here.
+    content: Optional[Annotated[str, StringConstraints(strip_whitespace=False)]] = Field(
+        default=None,
+        description="New text content, stored exactly as sent including leading/trailing whitespace (previous version will be saved automatically)",
+    )
     path: Optional[str] = Field(default=None, description="File path to read the new content from (mutually exclusive with content); rich formats are re-extracted")
     name: Optional[str] = Field(default=None, description="New display name", max_length=200)
     tags: Optional[List[str]] = Field(default=None, description="Replace all tags with this list")
