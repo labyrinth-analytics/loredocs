@@ -119,7 +119,15 @@ def _rrf_merge(vec_results: list, fts_results: list, k: int = 60, limit: int = 4
     return [id_to_row[key] for key, _ in ranked[:limit]]
 
 
-def _rrf_fuse_doc_ids(arm_a: List[str], arm_b: List[str], limit: int) -> List[str]:
+# SH-106985: arm weights for search_semantic's document-level fusion. The
+# keyword arm (FTS5) is weighted above the vector arm because the measured
+# vector arm is the weak component (scripts/measure_loredocs_retrieval_recall.py).
+KEYWORD_ARM_WEIGHT = 2.0
+VECTOR_ARM_WEIGHT = 1.0
+
+
+def _rrf_fuse_doc_ids(arm_a: List[str], arm_b: List[str], limit: int,
+                      weight_a: float = 1.0, weight_b: float = 1.0) -> List[str]:
     """Fuse two best-first doc_id lists into one ranking (pure; no I/O).
 
     arm_a is the keyword (SQLite FTS5) ranking, arm_b the Lance ranking. A
@@ -127,6 +135,8 @@ def _rrf_fuse_doc_ids(arm_a: List[str], arm_b: List[str], limit: int) -> List[st
     occurrence. Score is the sum of _rrf_term over the arms containing it.
     Order: score descending, then present-in-arm_a first, then arm_a rank
     ascending, then doc_id ascending (which makes the order total).
+    Each arm's term is multiplied by its weight (default 1.0 = unweighted;
+    search_semantic passes KEYWORD_ARM_WEIGHT / VECTOR_ARM_WEIGHT).
     """
     ranks_a: dict = {}
     for rank, doc_id in enumerate(arm_a):
@@ -136,9 +146,9 @@ def _rrf_fuse_doc_ids(arm_a: List[str], arm_b: List[str], limit: int) -> List[st
         ranks_b.setdefault(doc_id, rank)
 
     scores: dict = {}
-    for ranks in (ranks_a, ranks_b):
+    for ranks, weight in ((ranks_a, weight_a), (ranks_b, weight_b)):
         for doc_id, rank in ranks.items():
-            scores[doc_id] = scores.get(doc_id, 0.0) + _rrf_term(rank)
+            scores[doc_id] = scores.get(doc_id, 0.0) + weight * _rrf_term(rank)
 
     def sort_key(doc_id):
         in_a = doc_id in ranks_a

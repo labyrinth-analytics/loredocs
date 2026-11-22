@@ -2111,12 +2111,14 @@ class VaultStorage:
         # on never drops the keyword search's hits from consideration. A
         # malformed-FTS5 "error" result is absorbed: Arm A is then empty and
         # the Lance order is returned as before.
-        from .semantic_search import _rrf_fuse_doc_ids
+        from .semantic_search import (
+            _rrf_fuse_doc_ids, KEYWORD_ARM_WEIGHT, VECTOR_ARM_WEIGHT)
         keyword = self.search(query, vault_id=vault_id, limit=limit)
         keyword_rows = [] if "error" in keyword else keyword["results"]
         keyword_snippets = {r["doc_id"]: r["snippet"] for r in keyword_rows}
         doc_ids = _rrf_fuse_doc_ids(
-            [r["doc_id"] for r in keyword_rows], doc_ids, limit)
+            [r["doc_id"] for r in keyword_rows], doc_ids, limit,
+            weight_a=KEYWORD_ARM_WEIGHT, weight_b=VECTOR_ARM_WEIGHT)
 
         results = []
         with self._db() as conn:
