@@ -31,6 +31,8 @@ import platform
 import re
 import sys
 
+from .secret_redaction import redact_secrets as _redact_canonical_secrets
+
 # ---------------------------------------------------------------------------
 # Exceptions
 # ---------------------------------------------------------------------------
@@ -148,6 +150,11 @@ def redact_secrets(text, raw_token=None):
     result = _NOTION_TOKEN_PATTERN.sub('[NOTION_TOKEN_REDACTED]', text)
     if raw_token and len(raw_token) > 8:
         result = result.replace(raw_token, '[NOTION_TOKEN_REDACTED]')
+    # Canonical Lore-family credential shapes (generated copy of
+    # scripts/lib/secret_redaction.py, SH-107003) -- covers Lore license keys
+    # (LAB-..., LORECONVO_PRO/LOREDOCS_PRO) and provider keys. Runs last so
+    # the Notion-specific marker above is preserved for Notion tokens.
+    result, _ = _redact_canonical_secrets(result)
     return result
 
 
