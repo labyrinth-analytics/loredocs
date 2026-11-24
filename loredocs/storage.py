@@ -77,7 +77,7 @@ def _make_link_id(
     all five components so id collision always implies the same logical link.
     """
     raw = f"{source_vault_id}|{source_doc_id}|{target_vault_id}|{target_doc_id}|{label}"
-    return hashlib.sha1(raw.encode()).hexdigest()[:16]
+    return hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 _EMBD_THRESHOLD = 5
