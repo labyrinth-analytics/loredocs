@@ -1,5 +1,7 @@
 # LoreDocs v0.1.35
 
+[![labyrinth-analytics/loredocs MCP server](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs/badges/score.svg)](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs)
+
 Your AI project's knowledge base. Organized, searchable, version-tracked.
 
 LoreDocs gives Claude persistent access to your project documentation -- specs, guides, architecture decisions, reference docs -- so it never loses context between sessions. Works with Claude Code, Cowork, Cursor, OpenAI Codex, and Hermes Agent.
