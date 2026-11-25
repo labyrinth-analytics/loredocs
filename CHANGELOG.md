@@ -9,6 +9,14 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Docs correction: idle backstop env var is case-sensitive (SH-106864)
+
+- The v0.1.35 entry for SH-106311 says `LOREDOCS_ENABLE_IDLE_BACKSTOP` is
+  enabled by `1` or `true` "(case-insensitive)". That is wrong:
+  `server._resolve_backstop_env` is a case-sensitive match on exactly `1` or
+  `true`; `TRUE` and `True` leave the backstop off. Behavior is unchanged; the
+  published entry is left as written. `README.md` now says "lowercase `true`".
+
 ### Fixed: redaction misses Lore license keys (SH-107003)
 
 - `notion_checkpoint.redact_secrets` only knew Notion token shapes
