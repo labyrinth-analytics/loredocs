@@ -629,6 +629,15 @@ async def app_lifespan(app):
         backstop_env_var=backstop_env,
     )
     _mcp_server_accepting_connections = True
+
+    # Revocation list refresh: one unauthenticated GET at startup (daemon
+    # thread, fail-open, LORE_REVOCATION_REFRESH=0 disables). Never blocks.
+    try:
+        from .license_revocation import refresh_cache_async
+        refresh_cache_async("loredocs")
+    except Exception:
+        pass
+
     yield {"storage": storage}
     _mcp_server_accepting_connections = False
 
