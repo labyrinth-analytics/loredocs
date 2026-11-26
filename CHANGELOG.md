@@ -9,6 +9,34 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Fixed: vault_find_related ranking and sibling diversity (SH-107314)
+
+- `vault_find_related` now returns genuinely related documents instead of
+  near-copies and templated siblings. Four root-cause fixes:
+  - **Read order rebalanced** (R1): auto-linked targets that have an
+    `auto:embedding` link now rank above co-occurrence-only targets.
+    Within each group, targets are ordered by IDF-weighted shared-term
+    strength (sum of `_vault_idf(N, df)` over shared terms), not raw
+    count. Explicit links remain first and are never family-capped.
+  - **Embedding linker no longer skips existing pairs** (R2): the
+    `existing` pair check in `_auto_link_doc_embeddings` was removed;
+    `INSERT OR IGNORE` handles duplicates via the unique index.
+  - **IDF-weighted term selection** (R3): `_insert_doc_cooccurrences`
+    now uses the shared `_vault_idf` helper, consistent with read-time
+    ranking.
+  - **Name-family cap** (R4): at most 2 auto results per name family
+    (casefolded, alpha-only runs) at both link-generation and read time.
+    Letterless names (digits-only) are never capped.
+- **MCP tool contract unchanged**: signature and response format are
+  identical; only ordering and membership of the result list change.
+- **Upgrade instruction**: the new read order takes effect immediately
+  on stored links. To regenerate links under the new selection rules,
+  run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
+  script.
+- Tests: `tests/test_find_related_ranking.py` (18 cases including 4
+  mutation checks and 5 advisory edge cases), `tests/test_phase2.py`
+  rewritten for new ordering.
+
 ### Fixed: vault_rebuild_index did not regenerate doc links (SH-107271)
 
 - `vault_rebuild_index` rebuilt only the Lance index; stale `auto:cooccurrence`

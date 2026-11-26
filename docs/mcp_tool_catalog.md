@@ -192,6 +192,15 @@ Find all documents linked to a given document. Shows linked documents from any v
 
 **Key parameters:** `doc_id` (required)
 
+**Ranking (SH-107314):** Results are ordered: explicit links first (never
+capped), then auto-linked targets with `auto:embedding` links (Pro only),
+then co-occurrence-only auto targets. Within each auto group, targets are
+ranked by IDF-weighted shared-term strength. A name-family cap limits auto
+results to 2 per name family (casefolded, alpha-only runs), preventing
+templated siblings from dominating. To regenerate links under the new
+selection rules after upgrade, run `vault_rebuild_index` or the
+`loredocs-relink-autolinks` console script.
+
 ---
 
 ## Search and Context Injection (13 tools)

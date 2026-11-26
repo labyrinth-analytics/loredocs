@@ -29,6 +29,7 @@ import re
 import shutil
 import sqlite3
 import time
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -1284,6 +1285,70 @@ def _run_all_migrations(conn, db_path: Path) -> None:
 _COOCCURRENCE_CANDIDATE_POOL = 60
 _COOCCURRENCE_TERMS_PER_DOC = 30
 
+# Max auto-link results per name family (SH-107281, R4 diversity rule).
+_RELATED_MAX_PER_FAMILY = 2
+
+
+def _vault_idf(n: int, df: int) -> float:
+    """Within-vault inverse document frequency for a term.
+
+    ``n`` is the number of non-deleted documents in the vault; ``df`` is the
+    number of those documents whose ``doc_cooccurrences`` include the term.
+    Used by both ``_insert_doc_cooccurrences`` (term selection) and
+    ``find_related_docs`` (read-time ranking) so the two paths share one
+    definition (SH-107281).
+    """
+    return math.log((n + 1) / (1 + df))
+
+
+def _name_family(name: str) -> str:
+    """Letter-only canonical form of a document name for family grouping.
+
+    NFKC-normalise, casefold, keep only runs of alphabetic characters, join
+    with single spaces.  ``qa_report_20261023`` and
+    ``qa_report_20261031_033208`` both become ``qa report``; ``publish_log``
+    becomes ``publish log``.  A name with no letters returns ``""``, which is
+    not a family and is never capped (SH-107281, R4).
+    """
+    norm = unicodedata.normalize("NFKC", name).casefold()
+    runs: List[str] = []
+    current: List[str] = []
+    for ch in norm:
+        if ch.isalpha():
+            current.append(ch)
+        else:
+            if current:
+                runs.append("".join(current))
+                current = []
+    if current:
+        runs.append("".join(current))
+    return " ".join(runs)
+
+
+def _apply_family_cap(ranked: list, name_of) -> list:
+    """Thin a ranked list so at most ``_RELATED_MAX_PER_FAMILY`` items of any
+    one name family survive.
+
+    Walks ``ranked`` in order and drops an item once
+    ``_RELATED_MAX_PER_FAMILY`` items of its family are already kept, so the
+    survivors are the best-ranked members of each family under the caller's
+    order.  A letterless family (``_name_family`` returns ``""``) is never
+    capped.  Given auto-link candidates only -- explicit links are untouched
+    (SH-107281, R4).
+    """
+    kept: list = []
+    family_counts: Dict[str, int] = {}
+    for item in ranked:
+        family = _name_family(name_of(item))
+        if not family:
+            kept.append(item)
+            continue
+        count = family_counts.get(family, 0)
+        if count < _RELATED_MAX_PER_FAMILY:
+            kept.append(item)
+            family_counts[family] = count + 1
+    return kept
+
 
 def _cooccurrence_candidates(name: str, content: str) -> List[Tuple[str, int]]:
     """Candidate (term, frequency) pool for one document's co-occurrence index."""
@@ -1352,7 +1417,7 @@ def _insert_doc_cooccurrences(
         scored = []
         for term, freq in candidates:
             if vault_id and vault_doc_count > 0:
-                idf = math.log((vault_doc_count + 1) / (1 + doc_freq.get(term, 0)))
+                idf = _vault_idf(vault_doc_count, doc_freq.get(term, 0))
             else:
                 idf = 1.0
             scored.append((term, freq, freq * idf))
@@ -1394,7 +1459,7 @@ def _auto_link_doc_cooccurrences(
     source_vault_id = src_row[0]
 
     candidates = conn.execute(
-        """SELECT dc2.doc_id, COUNT(*) as shared_count
+        """SELECT dc2.doc_id, COUNT(*) as shared_count, d2.name
            FROM doc_cooccurrences dc1
            JOIN doc_cooccurrences dc2 ON dc1.term = dc2.term
            JOIN documents d2 ON dc2.doc_id = d2.id
@@ -1403,13 +1468,18 @@ def _auto_link_doc_cooccurrences(
              AND d2.vault_id = ?
            GROUP BY dc2.doc_id
            HAVING COUNT(*) >= ?
-           ORDER BY shared_count DESC, dc2.doc_id
-           LIMIT 20""",
+           ORDER BY shared_count DESC, dc2.doc_id""",
         (doc_id, doc_id, source_vault_id, min_shared_terms)
     ).fetchall()
 
+    # SH-107281 R4: thin same-name families before linking so one family
+    # cannot take all 20 link slots.  SQL already aggregates every
+    # same-vault candidate before sorting; removing LIMIT changes the rows
+    # handed to Python, not the rows scanned.
+    candidates = _apply_family_cap(candidates, lambda row: row[2])
+
     now = datetime.now(timezone.utc).isoformat()
-    for row in candidates:
+    for row in candidates[:20]:
         other_doc_id = row[0]
         tgt_row = conn.execute(
             "SELECT vault_id FROM documents WHERE id = ? AND deleted = 0",
@@ -1564,18 +1634,25 @@ def _auto_link_doc_embeddings(
                 confirmed.append(cand_doc_id)
 
         now = datetime.now(timezone.utc).isoformat()
+        # SH-107281 R2: do NOT skip pairs that already have a co-occurrence
+        # link.  The unique index includes ``label``, so an
+        # ``auto:embedding`` row and an ``auto:cooccurrence`` row for one
+        # pair are distinct keys, and ``INSERT OR IGNORE`` makes a repeat
+        # write a no-op.
+        # SH-107281 R4: thin same-name families before linking.
+        if confirmed:
+            ph = ",".join("?" * len(confirmed))
+            name_rows = conn.execute(
+                f"SELECT id, name FROM documents WHERE id IN ({ph})",
+                confirmed,
+            ).fetchall()
+            name_map = {r[0]: r[1] for r in name_rows}
+            confirmed = _apply_family_cap(confirmed, lambda did: name_map.get(did, ""))
+
         inserted = 0
         for other_doc_id in confirmed:
             if inserted >= cap:
                 break
-            existing = conn.execute(
-                "SELECT 1 FROM doc_links WHERE "
-                "(source_doc_id=? AND target_doc_id=?) OR "
-                "(source_doc_id=? AND target_doc_id=?)",
-                (doc_id, other_doc_id, other_doc_id, doc_id)
-            ).fetchone()
-            if existing:
-                continue
 
             fwd_id = _make_link_id(source_vault_id, doc_id, source_vault_id, other_doc_id, "auto:embedding")
             rev_id = _make_link_id(source_vault_id, other_doc_id, source_vault_id, doc_id, "auto:embedding")
@@ -5125,64 +5202,78 @@ class VaultStorage:
         and deduplicated: if the same pair has both co-occurrence and embedding links,
         the co-occurrence entry wins.
 
-        Ordered explicit links first, then co-occurrence, then embedding, and
-        capped at FIND_RELATED_MAX_RESULTS. Explicit links carry no stored
-        strength, so within that bucket they are ordered by recency. Within the
-        co-occurrence bucket, links are ordered by the shared-term count between
-        the source doc and each candidate (computed from doc_cooccurrences at
-        read time, since the term overlap used to create the link is not itself
-        stored on doc_links), falling back to recency as a tiebreak. Embedding
-        carries no comparable per-pair score and stays recency-ordered. This
-        matters because the result list is capped well above the relevance
-        floor's top-5 window (WG-32 D-10): when a doc has more co-occurrence
-        candidates than fit in the top 5, which 5 land there determines the
-        measured relevance, and shared-term strength is a better proxy for "is
-        this one of the 5 best matches" than insertion recency.
-        Without the cap a doc that is a semantic "hub" for many others can
-        accumulate dozens of links since both the cooccurrence and embedding
-        auto-linkers write bidirectionally (WG-32 D-10: pre-cap median result
-        count was 23.5 against a target of <=15).
+        Ordering (SH-107281):
+        1. Explicit links (label not ``auto:%``) first, recency-ordered, never capped.
+        2. Auto-linked targets, one entry per target, ordered by:
+           - ``has_embedding`` DESC (embedding-linked targets rank above
+             co-occurrence-only targets; Free tier sees 0 for every target);
+           - IDF-weighted shared-term strength DESC;
+           - target doc id ASC.
+        3. ``_apply_family_cap`` (max 2 per name family) applied to the auto list.
+        4. Explicit + auto truncated to ``FIND_RELATED_MAX_RESULTS``.
+
+        Strength is the sum over terms shared by probe and target of
+        ``_vault_idf(N, df(term))``, where ``N`` is the count of non-deleted
+        documents in the probe's vault and ``df(term)`` is the number of those
+        documents whose ``doc_cooccurrences`` include the term.  A tag present
+        on most vault documents adds about 0; a tag on two documents adds the
+        most.  Takes effect on upgrade with no relink: stored links are ranked
+        by the new read order immediately.  Until a relink, link generation
+        still used the old rule, so a document whose 20 stored links are all
+        one family shows 2 auto results.  Run ``vault_rebuild_index`` or the
+        ``loredocs-relink-autolinks`` console script to regenerate links
+        under the new selection.
         """
         is_pro = get_tier(self.root) == TIER_PRO
         with self._db() as conn:
-            rows = conn.execute(
+            # 1. Explicit links first, recency-ordered, never capped.
+            explicit_rows = conn.execute(
                 """SELECT d.id, d.vault_id, d.name, d.category, d.tags, d.notes,
-                          d.updated_at, dl.label, v.name as vault_name,
-                          COALESCE(cooc.shared_count, 0) AS cooc_strength
+                          d.updated_at, dl.label, v.name as vault_name
                    FROM doc_links dl
                    JOIN documents d ON dl.target_doc_id = d.id
                    JOIN vaults v ON d.vault_id = v.id
-                   LEFT JOIN (
-                       SELECT dc2.doc_id AS target_id, COUNT(*) AS shared_count
-                       FROM doc_cooccurrences dc1
-                       JOIN doc_cooccurrences dc2 ON dc1.term = dc2.term
-                       WHERE dc1.doc_id = ? AND dc2.doc_id != ?
-                       GROUP BY dc2.doc_id
-                   ) cooc ON cooc.target_id = dl.target_doc_id
                    WHERE dl.source_doc_id = ?
                      AND d.deleted = 0
-                     AND (dl.archived_at IS NULL)
-                   ORDER BY
-                     CASE WHEN dl.label NOT LIKE 'auto:%' THEN 0
-                          WHEN dl.label = 'auto:cooccurrence' THEN 1
-                          ELSE 2 END,
-                     cooc_strength DESC,
-                     dl.created_at DESC""",
-                (doc_id, doc_id, doc_id)
+                     AND dl.archived_at IS NULL
+                     AND dl.label NOT LIKE 'auto:%'
+                   ORDER BY dl.created_at DESC""",
+                (doc_id,)
             ).fetchall()
 
-            seen: Dict[str, dict] = {}
-            for row in rows:
+            explicit: List[Dict[str, Any]] = []
+            for row in explicit_rows:
                 item = dict(row)
                 item["tags"] = json.loads(item.get("tags") or "[]")
-                label = item.get("label", "related")
+                item["cooc_strength"] = 0
+                explicit.append(item)
+
+            # 2. Auto-linked targets, one entry per target.
+            auto_rows = conn.execute(
+                """SELECT d.id, d.vault_id, d.name, d.category, d.tags, d.notes,
+                          d.updated_at, dl.label, v.name as vault_name
+                   FROM doc_links dl
+                   JOIN documents d ON dl.target_doc_id = d.id
+                   JOIN vaults v ON d.vault_id = v.id
+                   WHERE dl.source_doc_id = ?
+                     AND d.deleted = 0
+                     AND dl.archived_at IS NULL
+                     AND dl.label LIKE 'auto:%'
+                   ORDER BY dl.created_at DESC""",
+                (doc_id,)
+            ).fetchall()
+
+            # Filter embedding for non-Pro; dedup (cooccurrence wins).
+            seen: Dict[str, dict] = {}
+            for row in auto_rows:
+                item = dict(row)
+                item["tags"] = json.loads(item.get("tags") or "[]")
+                label = item.get("label", "")
                 target_id = item["id"]
 
-                # Filter embedding links for free tier
                 if label == "auto:embedding" and not is_pro:
                     continue
 
-                # Dedup: cooccurrence wins over embedding for same pair
                 if target_id in seen:
                     existing_label = seen[target_id].get("label", "")
                     if existing_label == "auto:cooccurrence" and label == "auto:embedding":
@@ -5192,7 +5283,114 @@ class VaultStorage:
                 else:
                     seen[target_id] = item
 
-            return list(seen.values())[:FIND_RELATED_MAX_RESULTS]
+            auto_targets = list(seen.values())
+            if not auto_targets:
+                return explicit[:FIND_RELATED_MAX_RESULTS]
+
+            target_ids = [item["id"] for item in auto_targets]
+
+            # has_embedding: 1 if a non-archived auto:embedding link exists and Pro.
+            if is_pro:
+                ph_targets = ",".join("?" * len(target_ids))
+                emb_rows = conn.execute(
+                    f"""SELECT DISTINCT target_doc_id FROM doc_links
+                        WHERE source_doc_id = ?
+                          AND label = 'auto:embedding'
+                          AND archived_at IS NULL
+                          AND target_doc_id IN ({ph_targets})""",
+                    [doc_id] + target_ids
+                ).fetchall()
+                emb_ids = {r[0] for r in emb_rows}
+            else:
+                emb_ids = set()
+
+            # IDF-weighted strength computation.
+            probe_row = conn.execute(
+                "SELECT vault_id FROM documents WHERE id = ? AND deleted = 0",
+                (doc_id,)
+            ).fetchone()
+            if not probe_row:
+                return explicit[:FIND_RELATED_MAX_RESULTS]
+            probe_vault = probe_row[0]
+
+            N = conn.execute(
+                "SELECT COUNT(*) FROM documents WHERE vault_id = ? AND deleted = 0",
+                (probe_vault,)
+            ).fetchone()[0]
+
+            probe_terms = [r[0] for r in conn.execute(
+                "SELECT term FROM doc_cooccurrences WHERE doc_id = ?",
+                (doc_id,)
+            ).fetchall()]
+
+            if probe_terms:
+                # df per term (chunked in 500s).
+                df_map: Dict[str, int] = {}
+                for i in range(0, len(probe_terms), 500):
+                    chunk = probe_terms[i:i + 500]
+                    ph = ",".join("?" * len(chunk))
+                    rows = conn.execute(
+                        f"""SELECT dc.term, COUNT(DISTINCT dc.doc_id)
+                            FROM doc_cooccurrences dc
+                            JOIN documents d ON d.id = dc.doc_id
+                            WHERE d.vault_id = ? AND d.deleted = 0
+                              AND dc.term IN ({ph})
+                            GROUP BY dc.term""",
+                        [probe_vault] + chunk
+                    ).fetchall()
+                    for r in rows:
+                        df_map[r[0]] = r[1]
+
+                # (target_doc_id, term) for linked targets sharing probe terms.
+                ph_targets = ",".join("?" * len(target_ids))
+                shared_terms: Dict[str, list] = {}
+                for i in range(0, len(probe_terms), 500):
+                    chunk = probe_terms[i:i + 500]
+                    ph = ",".join("?" * len(chunk))
+                    rows = conn.execute(
+                        f"""SELECT dc2.doc_id, dc2.term
+                            FROM doc_cooccurrences dc1
+                            JOIN doc_cooccurrences dc2 ON dc1.term = dc2.term
+                            WHERE dc1.doc_id = ? AND dc2.doc_id != ?
+                              AND dc2.doc_id IN ({ph_targets})
+                              AND dc2.term IN ({ph})""",
+                        [doc_id, doc_id] + target_ids + chunk
+                    ).fetchall()
+                    for r in rows:
+                        shared_terms.setdefault(r[0], []).append(r[1])
+
+                for item in auto_targets:
+                    tid = item["id"]
+                    terms = shared_terms.get(tid, [])
+                    strength = 0.0
+                    for term in terms:
+                        strength += _vault_idf(N, df_map.get(term, 0))
+                    item["cooc_strength"] = strength
+            else:
+                for item in auto_targets:
+                    item["cooc_strength"] = 0.0
+
+            # has_embedding sort key (internal, removed before return).
+            for item in auto_targets:
+                item["_has_embedding"] = 1 if item["id"] in emb_ids else 0
+
+            # Order: has_embedding DESC, strength DESC, target doc id.
+            auto_targets.sort(
+                key=lambda x: (-x["_has_embedding"], -x["cooc_strength"], x["id"])
+            )
+
+            # 3. Family cap over the ordered auto list.
+            auto_capped = _apply_family_cap(
+                auto_targets, lambda x: x.get("name", "")
+            )
+
+            # Remove internal sort key before returning.
+            for item in auto_capped:
+                item.pop("_has_embedding", None)
+
+            # 4. Explicit + auto truncated.
+            result = explicit + auto_capped
+            return result[:FIND_RELATED_MAX_RESULTS]
 
     # -------------------------------------------------------------------
     # Vault manifest export (Phase 2)

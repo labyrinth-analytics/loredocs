@@ -4,6 +4,21 @@ What changed in each release, written for users (not developers).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- `vault_find_related` now returns more relevant results. Documents linked
+  by semantic similarity rank above those linked by shared keywords alone,
+  and results are capped at 2 per name family so templated siblings no
+  longer crowd out genuinely related documents. The tool signature and
+  response format are unchanged; only the ordering and selection of
+  results improve. To regenerate links under the new rules after upgrade,
+  run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
+  script.
+
+---
+
 ## v0.1.35 (2026-11-20)
 
 ### Fixed
