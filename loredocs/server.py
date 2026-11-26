@@ -1827,6 +1827,10 @@ async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
     after restoring from backup. The index is kept in sync automatically for
     new documents added after install, but existing documents require a one-time
     rebuild to become searchable semantically.
+
+    Also regenerates auto-discovered document links (auto:cooccurrence and
+    auto:embedding) after the index is rebuilt. Links you created yourself
+    with vault_link_doc are preserved.
     """
     params = RebuildIndexInput(confirm=confirm)
     if not params.confirm:
@@ -1900,12 +1904,20 @@ async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
                 import sys
                 print(f"Indexing: {d}/{t} ({pct:.1f}%)", file=sys.stderr)
 
-        result = await loop.run_in_executor(
-            None, lambda: storage.rebuild_lance_index(
+        def _rebuild_and_relink():
+            res = storage.rebuild_lance_index(
                 progress_cb=_progress,
                 state_dict=_rebuild_state
             )
-        )
+            # SH-107271: a rebuild must also refresh auto links (co-occurrence
+            # + embedding); before this, stale links survived a full rebuild.
+            # Manual links (label not 'auto:%') are preserved by relink.
+            with _rebuild_lock:
+                _rebuild_state['phase'] = 'relinking'
+            res['relink'] = storage.relink_autolinks(include_embeddings=True)
+            return res
+
+        result = await loop.run_in_executor(None, _rebuild_and_relink)
 
         # Mark complete and store elapsed time
         elapsed = time.time() - _rebuild_state['started_at']
@@ -1926,6 +1938,12 @@ async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
     # Format success message with skipped docs summary
     skipped = result.get('docs_skipped', {})
     msg = f"Semantic index rebuilt: {result['docs_indexed']} documents, {result['chunks_indexed']} chunks indexed."
+    relink = result.get('relink')
+    if relink:
+        msg += (
+            f" Auto links refreshed: {relink['purged']} purged, "
+            f"{relink['regenerated']} regenerated (manual links kept)."
+        )
 
     if skipped:
         msg += " Skipped: "

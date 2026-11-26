@@ -9,6 +9,17 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Fixed: vault_rebuild_index did not regenerate doc links (SH-107271)
+
+- `vault_rebuild_index` rebuilt only the Lance index; stale `auto:cooccurrence`
+  / `auto:embedding` rows survived (doc_links hash identical before and after a
+  full rebuild, WG-32 re-run 2026-11-25). It now calls
+  `VaultStorage.relink_autolinks(include_embeddings=True)` after the index
+  rebuild (status phase `relinking`) and appends the purged/regenerated counts
+  to its result. Manual links (labels not matching `auto:%`) are preserved.
+- Test: `tests/test_rebuild_index_relinks.py` (mutation-verified: disabling the
+  relink call turns it red).
+
 ### Docs correction: idle backstop env var is case-sensitive (SH-106864)
 
 - The v0.1.35 entry for SH-106311 says `LOREDOCS_ENABLE_IDLE_BACKSTOP` is

@@ -228,7 +228,7 @@ Find all documents with a specific tag, across one vault or all vaults.
 
 ### `vault_rebuild_index`
 
-Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this after first installing Pro dependencies (`pip install loredocs[pro]`) or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable.
+Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this after first installing Pro dependencies (`pip install loredocs[pro]`) or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable. The rebuild also regenerates auto-discovered document links (co-occurrence and embedding); links you created yourself with `vault_link_doc` are kept.
 
 **When Claude uses it:** When you say "rebuild the search index" or after upgrading to Pro and existing documents are not returning semantic results.
 
