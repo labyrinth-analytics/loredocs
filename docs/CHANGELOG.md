@@ -4,7 +4,7 @@ What changed in each release, written for users (not developers).
 
 ---
 
-## Unreleased
+## v0.1.36 (2026-11-27)
 
 ### Fixed
 
@@ -16,6 +16,29 @@ What changed in each release, written for users (not developers).
   results improve. To regenerate links under the new rules after upgrade,
   run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
   script.
+- `vault_rebuild_index` now also regenerates the automatic document links, so
+  links no longer go stale after a rebuild. Links you created yourself are
+  kept.
+- `vault_update_doc` now stores your content exactly as you send it. A
+  trailing newline or leading blank lines are no longer trimmed, so an updated
+  document matches what `vault_add_doc` would have stored.
+- Refreshing a document from a file with `vault_update_doc(path=...)` now
+  refuses a file over the size limit before reading it, instead of loading it
+  first. Scanning a spreadsheet for formulas no longer risks using excessive
+  memory on a very large or malformed file. The per-document link limit now
+  counts links in both directions.
+- A directory import now reports a new file that failed to import instead of
+  skipping it silently, and database backups are readable only by you.
+- Secret redaction now recognises Lore license keys, so a key that appears in
+  an error message is hidden along with other credentials.
+- Corrected the setting for the optional idle-exit backstop: it is enabled
+  only by `LOREDOCS_ENABLE_IDLE_BACKSTOP=1` or `true` in lowercase.
+
+### Improved
+
+- Hybrid search (Pro) gives exact keyword matches more weight than
+  meaning-only matches, so results that contain your search terms rank higher.
+- Improved license validation.
 
 ---
 

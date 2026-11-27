@@ -1,4 +1,4 @@
-# LoreDocs v0.1.35
+# LoreDocs v0.1.36
 
 [![labyrinth-analytics/loredocs MCP server](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs/badges/score.svg)](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs)
 
@@ -434,44 +434,41 @@ The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--
 
 <!-- WHATS_NEW:START -->
 
-## v0.1.35 (2026-11-20)
+## v0.1.36 (2026-11-27)
 
 ### Fixed
 
-- Refresh an imported file with `vault_update_doc(path=...)` while keeping its
-  document ID, links and version history. Rich files retain their original
-  format and have their searchable text extracted again.
-- Directory imports report files that changed on disk. Use
-  `vault_import_dir(update_changed=True)` to refresh those documents in place;
-  the default reports changes without applying them.
-- Rich-format imports keep the file and report extraction failures or empty
-  text. XLSX extraction handles multiple worksheets, large cells and sparse
-  rows; formula text remains searchable when no cached result is available.
-- `AND`, `OR` and `NOT` work in any letter case between search terms.
-  Quoted words and phrases stay literal; stray operators are handled as
-  literal words.
-- Automatic link cleanup now preserves links you mark as manual while cleanup
-  is running. It also avoids removing extra automatic links after a concurrent
-  change and reports the number actually removed.
-- The automatic-link cap counts links created from either product. Relinking
-  an existing candidate preserves unrelated links. Pruning validates the
-  confirmation path and creates no backup when execution is refused.
+- `vault_find_related` now returns more relevant results. Documents linked
+  by semantic similarity rank above those linked by shared keywords alone,
+  and results are capped at 2 per name family so templated siblings no
+  longer crowd out genuinely related documents. The tool signature and
+  response format are unchanged; only the ordering and selection of
+  results improve. To regenerate links under the new rules after upgrade,
+  run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
+  script.
+- `vault_rebuild_index` now also regenerates the automatic document links, so
+  links no longer go stale after a rebuild. Links you created yourself are
+  kept.
+- `vault_update_doc` now stores your content exactly as you send it. A
+  trailing newline or leading blank lines are no longer trimmed, so an updated
+  document matches what `vault_add_doc` would have stored.
+- Refreshing a document from a file with `vault_update_doc(path=...)` now
+  refuses a file over the size limit before reading it, instead of loading it
+  first. Scanning a spreadsheet for formulas no longer risks using excessive
+  memory on a very large or malformed file. The per-document link limit now
+  counts links in both directions.
+- A directory import now reports a new file that failed to import instead of
+  skipping it silently, and database backups are readable only by you.
+- Secret redaction now recognises Lore license keys, so a key that appears in
+  an error message is hidden along with other credentials.
+- Corrected the setting for the optional idle-exit backstop: it is enabled
+  only by `LOREDOCS_ENABLE_IDLE_BACKSTOP=1` or `true` in lowercase.
 
-- LoreDocs no longer shuts itself down after a day without activity, which
-  showed a "stopped running" notice in Claude Desktop. The 24-hour idle exit is
-  now off by default; set `LOREDOCS_ENABLE_IDLE_BACKSTOP=1` (or lowercase `true`) to turn
-  it back on. Any other value, including `0` and `TRUE`, leaves it off.
-- Marking a LoreConvo session and a LoreDocs document as manually linked now
-  upgrades their existing automatic link, whichever product created it, instead
-  of leaving a second link alongside it.
+### Improved
 
-### Changed
-
-- **Semantic search now keeps keyword matches (Pro).** `vault_search` with
-  `semantic=true` combines keyword matches and meaning-based matches in one
-  ranking. Before, turning the option on could drop a document that the
-  default keyword search found. Result order for semantic searches will
-  change. No rebuild of the semantic index is needed.
+- Hybrid search (Pro) gives exact keyword matches more weight than
+  meaning-only matches, so results that contain your search terms rank higher.
+- Improved license validation.
 
 <!-- WHATS_NEW:END -->
 

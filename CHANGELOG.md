@@ -7,7 +7,46 @@ This file starts at v0.1.23. Earlier releases have customer-facing notes in
 `docs/CHANGELOG.md` only; no technical record was kept before this point and
 none has been reconstructed.
 
-## Unreleased
+## v0.1.36 (2026-11-27)
+
+### Fixed: vault_update_doc content byte-for-byte (SH-106820), correction to the v0.1.35 record
+
+- The v0.1.35 section below lists SH-106820, but the fix (commit d308375333,
+  2026-11-20 17:03) landed after the loredocs-v0.1.35 tag (14:25), so the code
+  first ships in v0.1.36. The v0.1.35 entry is left as written, as with SH-106864.
+  Behaviour: `DocUpdateInput.content` opts out of the model-wide
+  `str_strip_whitespace`; identifier fields still strip.
+
+### Changed: hybrid search arm weighting (SH-106985)
+
+- `search_semantic` fuses the keyword and vector arms with weights 2:1
+  (keyword:vector) via the module constants; `_rrf_fuse_doc_ids` takes weight
+  kwargs defaulting to 1.0 so existing callers (SH-106387) are unchanged.
+  Embedding model unchanged (BAAI/bge-small-en-v1.5). The fixture recall
+  harness does not separate 1:1, 2:1 and 3:1; the weighting is verified by unit
+  test and a 1:1 mutation.
+
+### Fixed: v0.1.35 review followups (SH-106862)
+
+- `server._read_document_file` checks `stat().st_size` against `MAX_FILE_SIZE`
+  before `read_bytes()`, so an oversized file is rejected before it is read.
+- The xlsx formula scan streams each worksheet member in 64 KiB chunks through
+  `_zip_member_has_formula`, carrying a 2-byte tail across chunk boundaries, and
+  stops at a 128 MB decompressed cap (`_XLSX_MEMBER_MAX_UNCOMPRESSED`).
+- The per-document cross-product link cap counts the document endpoint in
+  either direction (`count_doc_links_either_direction`).
+- `import_dir`: a failure adding a new file is appended to `errors` instead of
+  vanishing (the changed-file path already did this).
+- `VaultStorage._backup_db` chmods the backup to 0600 (sqlite3.connect creates
+  it with the process umask; the live DB is 0600).
+
+### Added: license revocation check (SH-107316)
+
+- `license_revocation.py` (a generated copy of `scripts/lib/license_revocation.py`)
+  is called at the end of `validate_license_key`. It compares the key's
+  signature fingerprint against a signed revocation list bundled in the package
+  (`revocations.lrl`, currently empty, seq 1). Any failure to read or verify the
+  list fails open: a valid key is never rejected because of it.
 
 ### Fixed: vault_find_related ranking and sibling diversity (SH-107314)
 
