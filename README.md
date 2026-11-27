@@ -212,6 +212,7 @@ and usage anytime with `vault_tier_status`. Activate a Pro license with `vault_s
 - **Full-text search**: Fast keyword search across all vaults and documents
 - **Context injection**: Load specific docs, tags, or vault summaries into Claude's context
 - **Bulk operations**: Import directories, bulk-tag, export manifests
+- **Import from Obsidian**: Point `vault_import_dir` at an Obsidian vault folder and it imports nested folders recursively, keeping tags from YAML frontmatter. Aliases, created dates, and backlinks are not imported. See [INSTALL.md](INSTALL.md#obsidian-vault-import).
 - **Document linking**: Connect related docs across vaults
 - **Embedding-based document relationships (Pro)**: `vault_find_related` returns both keyword co-occurrence and embedding-based auto-links for Pro users. Uses BGE-small-en-v1.5, cosine >= 0.75, same-vault scoped. Embedding links are archived if you downgrade from Pro to Free.
 - **Cross-product session linking (Pro)**: Automatically links vault documents to the most relevant LoreConvo sessions, and vice versa. Three tools: `vault_link_session`, `vault_get_session_links`, `vault_get_linked_sessions`. Requires both LoreDocs Pro and LoreConvo Pro.
