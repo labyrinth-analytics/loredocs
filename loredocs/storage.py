@@ -5209,8 +5209,9 @@ class VaultStorage:
         Ordering (SH-107281):
         1. Explicit links (label not ``auto:%``) first, recency-ordered, never capped.
         2. Auto-linked targets, one entry per target, ordered by:
-           - ``has_embedding`` DESC (embedding-linked targets rank above
-             co-occurrence-only targets; Free tier sees 0 for every target);
+           - evidence tier (SH-107524): T1 both auto:cooccurrence and
+             auto:embedding links, T2 co-occurrence only, T3 embedding only.
+             Free tier never sees embedding links, so every target is T2;
            - IDF-weighted shared-term strength DESC;
            - target doc id ASC.
         3. ``_apply_family_cap`` (max 2 per name family) applied to the auto list.
@@ -5374,13 +5375,27 @@ class VaultStorage:
                 for item in auto_targets:
                     item["cooc_strength"] = 0.0
 
-            # has_embedding sort key (internal, removed before return).
+            # Evidence tier (internal, removed before return). SH-107524:
+            # T1 = both auto:cooccurrence and auto:embedding links,
+            # T2 = co-occurrence only, T3 = embedding only. The embedding-only
+            # tier ranked 5% precise in WG-32 D-10, so it sorts last.
+            cooc_ids = {
+                r["id"] for r in auto_rows
+                if r["label"] == "auto:cooccurrence"
+            }
             for item in auto_targets:
-                item["_has_embedding"] = 1 if item["id"] in emb_ids else 0
+                has_emb = item["id"] in emb_ids
+                has_cooc = item["id"] in cooc_ids
+                if has_emb and has_cooc:
+                    item["_tier"] = 1
+                elif has_emb:
+                    item["_tier"] = 3
+                else:
+                    item["_tier"] = 2
 
-            # Order: has_embedding DESC, strength DESC, target doc id.
+            # Order: evidence tier ASC (T1 first), strength DESC, target doc id.
             auto_targets.sort(
-                key=lambda x: (-x["_has_embedding"], -x["cooc_strength"], x["id"])
+                key=lambda x: (x["_tier"], -x["cooc_strength"], x["id"])
             )
 
             # 3. Family cap over the ordered auto list.
@@ -5390,7 +5405,7 @@ class VaultStorage:
 
             # Remove internal sort key before returning.
             for item in auto_capped:
-                item.pop("_has_embedding", None)
+                item.pop("_tier", None)
 
             # 4. Explicit + auto truncated.
             result = explicit + auto_capped
