@@ -3278,6 +3278,7 @@ async def vault_find_related(ctx: Context, doc_id: str) -> str:
     """Find all documents linked to a given document. Pro only.
 
     Returns each related document with its vault, category, tags, and link label.
+    A pair with both an explicit and an automatic link is listed twice, explicit first.
     Use vault_link_doc to create new links.
     """
     params = FindRelatedInput(doc_id=doc_id)

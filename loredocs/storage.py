@@ -5202,6 +5202,10 @@ class VaultStorage:
         and deduplicated: if the same pair has both co-occurrence and embedding links,
         the co-occurrence entry wins.
 
+        When a pair has both an explicit and an automatic link, BOTH are shown:
+        the explicit entry (user label) first, then the auto entry. The explicit
+        label is never hidden by the automatic one (SH-107296).
+
         Ordering (SH-107281):
         1. Explicit links (label not ``auto:%``) first, recency-ordered, never capped.
         2. Auto-linked targets, one entry per target, ordered by:
