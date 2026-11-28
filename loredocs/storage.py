@@ -1555,19 +1555,328 @@ def _get_doc_text_for_embedding(conn: sqlite3.Connection, doc_id: str) -> str:
         return ""
 
 
+# ---------------------------------------------------------------------------
+# SH-107524: subject vectors, template-chunk detection, same-family gate.
+#
+# An embedding link used to be made from ONE vector for the whole document,
+# which for a long templated document is its title and boilerplate. The
+# query vector is now the mean of the document's non-template chunk vectors,
+# read from the Lance rows already stored (no re-embed). Everything here is
+# derived at relink time and rebuildable; no new table or Lance column.
+# ---------------------------------------------------------------------------
+
+_TEMPLATE_MIN_DOCS = 3
+_TEMPLATE_DOC_SHARE = 0.05
+_MODEL_PROBE_MIN_COSINE = 0.98
+_GATE_RARE_TERM_MAX_DF = 3
+_SUBJECT_MIN_CHUNKS = 2
+# Distance cut (squared L2 on unit vectors). Unchanged from the whole-document
+# linker; the proposal chooses any change on the TUNING split only.
+_EMBEDDING_DISTANCE_CUT = 0.5
+
+GATE_ADMIT = "ADMIT"
+GATE_REJECT = "REJECT"
+GATE_UNDECIDED = "UNDECIDED"
+
+# Order matters: the first failing check names the reason (one per document).
+SUBJECT_INVALID_REASONS = (
+    "no_rows", "null", "dimension", "non_finite",
+    "duplicate_index", "model_mismatch", "too_few_chunks",
+)
+
+
+def _normalize_chunk_text(text: Optional[str]) -> str:
+    """Lowercase, digit runs -> '#', whitespace collapsed (template hashing)."""
+    return " ".join(re.sub(r"\d+", "#", (text or "").lower()).split())
+
+
+def _chunk_hash(text: Optional[str]) -> str:
+    return hashlib.blake2b(
+        _normalize_chunk_text(text).encode("utf-8"), digest_size=8
+    ).hexdigest()
+
+
+def _lance_scan(table: Any, where: str, columns: List[str]) -> List[Dict[str, Any]]:
+    """Plain filtered scan (no vector query) of the Lance docs table."""
+    n = table.count_rows(where)
+    if not n:
+        return []
+    return (
+        table.search().where(where, prefilter=True)
+        .select(columns).limit(n).to_list()
+    )
+
+
+def _lance_vector_dim(table: Any) -> int:
+    """Embedding dimension from the LIVE Lance schema, never a code constant."""
+    return int(table.schema.field("vector").type.list_size)
+
+
+def _template_chunk_hashes(lance_index: Any, vault_id: str) -> set:
+    """Hashes of boilerplate chunks in one vault.
+
+    A chunk is TEMPLATE if its normalized hash occurs in at least
+    ``max(3, ceil(5% of vault documents))`` DISTINCT documents (a hash repeated
+    inside one document counts once) spanning more than one name family.
+    Exact-hash counting: deterministic, no ANN, no float ties. Known limit:
+    paraphrased boilerplate differing beyond digits is not caught.
+    """
+    table = lance_index._open_table()
+    safe_vault = vault_id.replace("'", "''")
+    rows = _lance_scan(
+        table, f"vault_id = '{safe_vault}'", ["doc_id", "name", "chunk_text"]
+    )
+    docs_by_hash: Dict[str, set] = {}
+    families_by_hash: Dict[str, set] = {}
+    all_docs = set()
+    for r in rows:
+        all_docs.add(r["doc_id"])
+        h = _chunk_hash(r.get("chunk_text"))
+        docs_by_hash.setdefault(h, set()).add(r["doc_id"])
+        families_by_hash.setdefault(h, set()).add(_name_family(r.get("name") or ""))
+    threshold = max(_TEMPLATE_MIN_DOCS, math.ceil(_TEMPLATE_DOC_SHARE * len(all_docs)))
+    return {
+        h for h, docs in docs_by_hash.items()
+        if len(docs) >= threshold and len(families_by_hash[h]) > 1
+    }
+
+
+def _cosine(a: List[float], b: List[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    return dot / (na * nb)
+
+
+def _classify_doc_rows(
+    rows: List[Dict[str, Any]],
+    dim: int,
+    embed_one: Any,
+    template_hashes: set,
+) -> Tuple[Optional[str], Optional[List[float]]]:
+    """Validate ALL rows of one document, then build its subject vector.
+
+    Returns ``(reason, None)`` for an invalid document, ``(None, vector)``
+    otherwise. One bad row makes the whole document invalid: there is no
+    partial mean. Checks run in ``SUBJECT_INVALID_REASONS`` order and the
+    first failure is the single reason reported. A null ``chunk_index`` is
+    reported as ``duplicate_index`` (the index is not a usable unique key).
+    """
+    if not rows:
+        return "no_rows", None
+    if any(r.get("vector") is None for r in rows):
+        return "null", None
+    vectors = [list(r["vector"]) for r in rows]
+    if any(len(v) != dim for v in vectors):
+        return "dimension", None
+    if any(not math.isfinite(x) for v in vectors for x in v):
+        return "non_finite", None
+    indexes = [r.get("chunk_index") for r in rows]
+    if any(i is None for i in indexes) or len(set(indexes)) != len(indexes):
+        return "duplicate_index", None
+
+    ordered = sorted(zip(indexes, rows, vectors), key=lambda t: t[0])
+
+    # Model identity is checked per DOCUMENT (index_document writes all of a
+    # document's rows from one embedding call). Re-embed its first chunk and
+    # require the stored vector to agree. A probe that cannot run cannot
+    # vouch for the rows, so it counts as a mismatch.
+    try:
+        probe = [float(x) for x in embed_one(ordered[0][1].get("chunk_text") or "")]
+        agree = _cosine(probe, ordered[0][2]) >= _MODEL_PROBE_MIN_COSINE
+    except Exception:
+        agree = False
+    if not agree:
+        return "model_mismatch", None
+
+    acc = [0.0] * dim
+    used = 0
+    for _idx, row, vec in ordered:
+        text = row.get("chunk_text") or ""
+        if not text.strip() or _chunk_hash(text) in template_hashes:
+            continue
+        for i, x in enumerate(vec):
+            acc[i] += x
+        used += 1
+    if used < _SUBJECT_MIN_CHUNKS:
+        return "too_few_chunks", None
+    norm = math.sqrt(sum(x * x for x in acc))
+    if norm == 0.0 or not math.isfinite(norm):
+        return "too_few_chunks", None
+    return None, [x / norm for x in acc]
+
+
+class _SubjectContext:
+    """Per-vault, lazily validated subject vectors for one relink run.
+
+    Template hashes are computed once (text only). A document's rows are read
+    and validated on first use and memoized, so an incremental save validates
+    only the source and its candidates, while relink validates every source.
+    """
+
+    def __init__(self, lance_index: Any, vault_id: str):
+        self._lance_index = lance_index
+        self.vault_id = vault_id
+        table = lance_index._open_table()
+        self._table = table
+        self._dim = _lance_vector_dim(table)
+        self._template = _template_chunk_hashes(lance_index, vault_id)
+        self._vectors: Dict[str, Optional[List[float]]] = {}
+        self.reasons: Dict[str, str] = {}
+
+    def _validate(self, doc_id: str) -> None:
+        if doc_id in self._vectors:
+            return
+        if not _SAFE_DOC_ID_RE.match(doc_id or ""):
+            self._vectors[doc_id] = None
+            self.reasons[doc_id] = "no_rows"
+            return
+        rows = _lance_scan(
+            self._table, f"doc_id = '{doc_id}'",
+            ["doc_id", "chunk_index", "chunk_text", "vector"],
+        )
+        reason, vec = _classify_doc_rows(
+            rows, self._dim, self._lance_index._embed_one, self._template
+        )
+        self._vectors[doc_id] = vec
+        if reason is not None:
+            self.reasons[doc_id] = reason
+            if reason == "model_mismatch":
+                logger.warning(
+                    "autolink: vault %s has a document whose stored vectors "
+                    "do not match the current embedding model; run "
+                    "vault_rebuild_index", self.vault_id,
+                )
+
+    def vector(self, doc_id: str) -> Optional[List[float]]:
+        self._validate(doc_id)
+        return self._vectors[doc_id]
+
+    def is_valid(self, doc_id: str) -> bool:
+        return self.vector(doc_id) is not None
+
+
+_SAFE_DOC_ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
+
+
+def _build_subject_context(lance_index: Any, vault_id: str) -> _SubjectContext:
+    """Single construction point for a vault's subject context."""
+    return _SubjectContext(lance_index, vault_id)
+
+
+def _subject_vector(
+    conn: sqlite3.Connection,
+    lance_index: Any,
+    doc_id: str,
+    ctx: Optional[_SubjectContext] = None,
+) -> Optional[List[float]]:
+    """L2-normalized mean of the document's non-template chunk vectors.
+
+    ``None`` when the document is invalid (see ``SUBJECT_INVALID_REASONS``);
+    an invalid document gets no embedding links.
+    """
+    if ctx is None:
+        row = conn.execute(
+            "SELECT vault_id FROM documents WHERE id = ? AND deleted = 0", (doc_id,)
+        ).fetchone()
+        if not row:
+            return None
+        ctx = _build_subject_context(lance_index, row[0])
+    return ctx.vector(doc_id)
+
+
+class _AutolinkStats:
+    """Counters a relink reports; created per run, never persisted."""
+
+    def __init__(self) -> None:
+        self.undecided_pairs: Dict[str, set] = {}
+        self.degraded_vaults: set = set()
+        self.contexts: Dict[str, Any] = {}
+
+    def note_undecided(self, vault_id: str, a: str, b: str) -> bool:
+        pairs = self.undecided_pairs.setdefault(vault_id, set())
+        pair = frozenset((a, b))
+        new = pair not in pairs
+        pairs.add(pair)
+        return new
+
+    def gate_undecided(self) -> Dict[str, int]:
+        return {v: len(p) for v, p in sorted(self.undecided_pairs.items()) if p}
+
+    def subject_vector_invalid(self) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for ctx in self.contexts.values():
+            for reason in ctx.reasons.values():
+                counts[reason] = counts.get(reason, 0) + 1
+        return dict(sorted(counts.items()))
+
+
+def _gate_same_family_pair(
+    conn: sqlite3.Connection,
+    vault_id: str,
+    doc_a: str,
+    doc_b: str,
+    vault_degraded: bool = False,
+) -> str:
+    """ADMIT / REJECT / UNDECIDED for an embedding link inside one name family.
+
+    ADMIT when the pair shares a term with vault df <= 3 in
+    ``doc_cooccurrences``. REJECT when the data is complete and none is
+    shared. UNDECIDED (never folded into REJECT) when either document has no
+    ``doc_cooccurrences`` rows or the vault's phase-1 reindex partly failed:
+    missing data must not read as "unrelated".
+    """
+    if vault_degraded:
+        return GATE_UNDECIDED
+    for d in (doc_a, doc_b):
+        has_rows = conn.execute(
+            "SELECT 1 FROM doc_cooccurrences WHERE doc_id = ? LIMIT 1", (d,)
+        ).fetchone()
+        if not has_rows:
+            return GATE_UNDECIDED
+    shared_rare = conn.execute(
+        """SELECT 1
+           FROM doc_cooccurrences a
+           JOIN doc_cooccurrences b ON a.term = b.term
+           WHERE a.doc_id = ? AND b.doc_id = ?
+             AND (SELECT COUNT(DISTINCT dc.doc_id)
+                  FROM doc_cooccurrences dc
+                  JOIN documents d ON d.id = dc.doc_id
+                  WHERE d.vault_id = ? AND d.deleted = 0
+                    AND dc.term = a.term) <= ?
+           LIMIT 1""",
+        (doc_a, doc_b, vault_id, _GATE_RARE_TERM_MAX_DF),
+    ).fetchone()
+    return GATE_ADMIT if shared_rare else GATE_REJECT
+
+
 def _auto_link_doc_embeddings(
     conn: sqlite3.Connection,
     doc_id: str,
     lance_index: Any,
     cap: int = 10,
     is_pro: bool = True,
+    ctx_cache: Optional[Dict[str, Any]] = None,
+    stats: Optional[_AutolinkStats] = None,
+    degraded_vaults: Optional[set] = None,
 ) -> None:
     """Create bidirectional embedding-based links in doc_links. Pro tier only.
+
+    SH-107524: the query vector is the document's SUBJECT vector (mean of its
+    non-template chunk vectors, read from Lance), not an embedding of the whole
+    text. Matches are post-filtered to valid documents, and a same-name-family
+    pair is kept only if the gate ADMITs it (shared rare term).
 
     Queries the Lance chunk index for semantically similar documents in the same
     vault. Confirms vault membership against SQLite before writing (Lance metadata
     is advisory). Uses INSERT WHERE EXISTS to atomically validate both doc IDs at
     write time. Caps at cap bidirectional pairs per document.
+
+    ``ctx_cache`` (vault id -> context) is shared across a relink so a vault's
+    template hashes are computed once; ``stats`` and ``degraded_vaults`` carry
+    the relink report counters.
     """
     if not is_pro:
         return
@@ -1586,13 +1895,20 @@ def _auto_link_doc_embeddings(
 
     try:
         table = lance_index._open_table()
-        # Use actual document content for the query, not the name.
-        # The Lance index chunks document text; we embed the actual text
-        # for semantic similarity, not the title (which would only match similar titles).
-        query_text = _get_doc_text_for_embedding(conn, doc_id)
-        if not query_text:
+        # SH-107524: query with the SUBJECT vector (mean of non-template chunk
+        # vectors already stored in Lance), not one vector for the whole text.
+        cache = ctx_cache if ctx_cache is not None else {}
+        ctx = cache.get(source_vault_id)
+        if ctx is None:
+            ctx = _build_subject_context(lance_index, source_vault_id)
+            cache[source_vault_id] = ctx
+            if stats is not None:
+                stats.contexts[source_vault_id] = ctx
+        q_vec = ctx.vector(doc_id)
+        if q_vec is None:
+            # Invalid document: counted by reason in ctx.reasons; co-occurrence
+            # links only. Not a Lance failure, so the circuit breaker is untouched.
             return
-        q_vec = lance_index._embed_one(query_text)
 
         # SH-101414: pre-filter by vault BEFORE ranking. A global top-50
         # followed by a Python-side vault filter is the same post-filter
@@ -1616,9 +1932,12 @@ def _auto_link_doc_embeddings(
             dist = r.get("_distance", 999)
             if cand_doc_id == doc_id:
                 continue
-            if dist > 0.5:  # squared L2 > 0.5 means cosine < 0.75
+            if dist > _EMBEDDING_DISTANCE_CUT:  # squared L2 > 0.5 means cosine < 0.75
                 continue
             if cand_vault_id != source_vault_id:
+                continue
+            # Valid documents only: never match against an invalid document's rows.
+            if not ctx.is_valid(cand_doc_id):
                 continue
             if cand_doc_id not in best or dist < best[cand_doc_id]:
                 best[cand_doc_id] = dist
@@ -1641,13 +1960,42 @@ def _auto_link_doc_embeddings(
         # write a no-op.
         # SH-107281 R4: thin same-name families before linking.
         if confirmed:
-            ph = ",".join("?" * len(confirmed))
+            ids = confirmed + [doc_id]
+            ph = ",".join("?" * len(ids))
             name_rows = conn.execute(
                 f"SELECT id, name FROM documents WHERE id IN ({ph})",
-                confirmed,
+                ids,
             ).fetchall()
             name_map = {r[0]: r[1] for r in name_rows}
-            confirmed = _apply_family_cap(confirmed, lambda did: name_map.get(did, ""))
+
+            # SH-107524 gate: inside one name family, keep the pair only if
+            # the documents share a rare term. UNDECIDED is counted, never
+            # silently treated as REJECT.
+            src_family = _name_family(name_map.get(doc_id, ""))
+            vault_degraded = source_vault_id in (degraded_vaults or ())
+            gated: List[str] = []
+            for cand in confirmed:
+                if src_family and _name_family(name_map.get(cand, "")) == src_family:
+                    verdict = _gate_same_family_pair(
+                        conn, source_vault_id, doc_id, cand, vault_degraded
+                    )
+                    if verdict == GATE_UNDECIDED:
+                        first = (
+                            stats.note_undecided(source_vault_id, doc_id, cand)
+                            if stats is not None else True
+                        )
+                        if first:
+                            logger.warning(
+                                "autolink: gate UNDECIDED for %s <-> %s in vault "
+                                "%s (incomplete co-occurrence data); pair not "
+                                "written, rerun relink", doc_id, cand,
+                                source_vault_id,
+                            )
+                        continue
+                    if verdict == GATE_REJECT:
+                        continue
+                gated.append(cand)
+            confirmed = _apply_family_cap(gated, lambda did: name_map.get(did, ""))
 
         inserted = 0
         for other_doc_id in confirmed:
@@ -1858,7 +2206,7 @@ class VaultStorage:
             self._lance_index = DocLanceIndex(lance_dir)
         return self._lance_index
 
-    def relink_autolinks(self, include_embeddings: bool = True) -> Dict[str, int]:
+    def relink_autolinks(self, include_embeddings: bool = True) -> Dict[str, Any]:
         """Purge all auto-generated doc_links and regenerate them with current logic.
 
         SH-104427 / SH-104432: the SH-103637 autolink quality fix (same-vault
@@ -1885,7 +2233,16 @@ class VaultStorage:
 
         Returns:
             Dict with keys ``purged``, ``regenerated``, ``docs_processed``,
-            ``embedding_skipped`` (bool).
+            ``embedding_skipped`` (bool), and (SH-107524) ``docs_skipped``,
+            ``gate_undecided`` (vault id -> pairs the same-family gate could
+            not decide), ``cooccurrence_degraded_vaults`` (vaults whose
+            phase-1 reindex raised), ``subject_vector_invalid`` (reason ->
+            documents), ``embedding_links_by_vault`` and
+            ``no_embedding_share_by_vault``. Any non-zero ``gate_undecided``
+            or degraded vault logs a WARNING: rerun relink.
+
+        The whole run is one SQLite transaction: a run that dies mid-way rolls
+        back and readers keep the old link set.
         """
         is_pro = get_tier(self.root) == TIER_PRO
         lance_index = None
@@ -1931,6 +2288,9 @@ class VaultStorage:
             # deletes-then-rebuilds, so it is safe to run on every doc.
             prepared = []
             vault_doc_freq: Dict[str, Dict[str, int]] = {}
+            stats = _AutolinkStats()
+            ctx_cache: Dict[str, Any] = {}
+            docs_skipped = 0
             for drow in doc_rows:
                 doc_id = drow["id"]
                 try:
@@ -1961,6 +2321,10 @@ class VaultStorage:
                         vault_doc_freq=vault_doc_freq[drow["vault_id"]],
                     )
                 except Exception as exc:
+                    # SH-107524: the vault's df counts are now incomplete, so
+                    # its same-family gate decisions are UNDECIDED this run.
+                    stats.degraded_vaults.add(drow["vault_id"])
+                    docs_skipped += 1
                     logger.error(
                         "relink_autolinks: cooccurrence reindex failed for "
                         "doc %s: %s", drow["id"], exc,
@@ -1981,8 +2345,11 @@ class VaultStorage:
                     try:
                         _auto_link_doc_embeddings(
                             conn, doc_id, lance_index, is_pro=True,
+                            ctx_cache=ctx_cache, stats=stats,
+                            degraded_vaults=stats.degraded_vaults,
                         )
                     except Exception as exc:
+                        docs_skipped += 1
                         logger.error(
                             "relink_autolinks: embedding failed for doc %s: %s",
                             doc_id, exc,
@@ -1990,11 +2357,53 @@ class VaultStorage:
                 after = conn.execute("SELECT COUNT(*) FROM doc_links").fetchone()[0]
                 regenerated += max(0, after - before)
 
+            # Per-vault embedding observability (SH-107524): link count and the
+            # share of documents with no embedding link. A share above 50% may
+            # mean template detection is hiding every embedding link.
+            embedding_links_by_vault: Dict[str, int] = {}
+            no_embedding_share: Dict[str, float] = {}
+            if lance_index is not None:
+                for vid, total, without, links in conn.execute(
+                    """SELECT d.vault_id, COUNT(*),
+                              SUM(CASE WHEN EXISTS (
+                                    SELECT 1 FROM doc_links l
+                                    WHERE l.source_doc_id = d.id
+                                      AND l.label = 'auto:embedding') THEN 0 ELSE 1 END),
+                              (SELECT COUNT(*) FROM doc_links l2
+                               WHERE l2.source_vault_id = d.vault_id
+                                 AND l2.label = 'auto:embedding')
+                       FROM documents d WHERE d.deleted = 0
+                       GROUP BY d.vault_id ORDER BY d.vault_id"""
+                ).fetchall():
+                    embedding_links_by_vault[vid] = links
+                    no_embedding_share[vid] = round(without / total, 4) if total else 0.0
+                    if total and without / total > 0.5:
+                        logger.warning(
+                            "relink_autolinks: WARNING vault %s has %.0f%% of "
+                            "documents with no embedding links (template "
+                            "detection may be over-aggressive)",
+                            vid, 100.0 * without / total,
+                        )
+
+        gate_undecided = stats.gate_undecided()
+        degraded = sorted(stats.degraded_vaults)
+        if gate_undecided or degraded:
+            logger.warning(
+                "relink_autolinks: WARNING gate_undecided=%s "
+                "cooccurrence_degraded_vaults=%s -- rerun relink to resolve",
+                gate_undecided, degraded,
+            )
         return {
             "purged": purged,
             "regenerated": regenerated,
             "docs_processed": len(doc_rows),
+            "docs_skipped": docs_skipped,
             "embedding_skipped": embedding_skipped,
+            "gate_undecided": gate_undecided,
+            "cooccurrence_degraded_vaults": degraded,
+            "subject_vector_invalid": stats.subject_vector_invalid(),
+            "embedding_links_by_vault": embedding_links_by_vault,
+            "no_embedding_share_by_vault": no_embedding_share,
         }
 
     def _bulk_index_and_link(self, doc_ids: List[str]) -> None:
@@ -2096,11 +2505,16 @@ class VaultStorage:
                     )
                 except Exception:
                     pass
-                if lance_index is not None:
+            # SH-107524: link only after every new doc is indexed, so the
+            # shared per-vault subject context sees all of them.
+            if lance_index is not None:
+                ctx_cache: Dict[str, Any] = {}
+                for drow, _tags, _extracted, _candidates in prepared:
                     with self._db() as conn:
                         try:
                             _auto_link_doc_embeddings(
                                 conn, drow["id"], lance_index, is_pro=True,
+                                ctx_cache=ctx_cache,
                             )
                         except Exception:
                             pass

@@ -152,6 +152,23 @@ def main():
     else:
         print("[OK] Embedding links regenerated.")
 
+    # SH-107524: report what the subject-relevance gate could not decide.
+    print(f"[INFO] documents skipped: {result.get('docs_skipped', 0)}")
+    invalid = result.get("subject_vector_invalid", {})
+    if invalid:
+        print(f"[INFO] subject_vector_invalid (no embedding links): {invalid}")
+        if invalid.get("model_mismatch"):
+            print("[WARNING] some stored vectors do not match the current "
+                  "embedding model; run vault_rebuild_index.", file=sys.stderr)
+    undecided = result.get("gate_undecided", {})
+    degraded = result.get("cooccurrence_degraded_vaults", [])
+    print(f"[INFO] gate_undecided: {undecided or 0}")
+    print(f"[INFO] cooccurrence_degraded_vaults: {degraded or 0}")
+    if undecided or degraded:
+        print("[WARNING] same-family embedding pairs were left unwritten "
+              "because co-occurrence data was incomplete; rerun "
+              "loredocs-relink-autolinks.", file=sys.stderr)
+
     # Post-condition verification: zero cross-vault auto-links remain.
     after = _count_autolinks(db_path)
     if after["cross_vault_auto"] > 0:
