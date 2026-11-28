@@ -6,6 +6,15 @@ What changed in each release, written for users (not developers).
 
 ## v0.1.36 (2026-11-27)
 
+### Documented
+
+- When the server starts, LoreDocs checks for license revocations by
+  downloading a small public list from labyrinthanalyticsconsulting.com (at
+  most once a day, in the background). Nothing about you, your license, or
+  your vaults is sent. To turn this off, set `LORE_REVOCATION_REFRESH=0`.
+  The README now describes this; earlier text said LoreDocs made no other
+  network calls.
+
 ### Fixed
 
 - `vault_find_related` now returns more relevant results. Documents linked

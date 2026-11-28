@@ -60,10 +60,10 @@ All <!-- mcp-tool-count:user_facing -->51<!-- /mcp-tool-count --> LoreDocs MCP t
 When using LoreDocs with Hermes Agent:
 
 - **Installation:** First run downloads the `loredocs` version you pin from PyPI via `uvx`. There is no automatic self-update.
-- **Data Storage:** All vault data is stored locally at `~/.loredocs/` in SQLite format. No data is sent to cloud services or external servers.
-- **Pro License Validation:** Pro tier activation uses offline Ed25519 cryptography to validate your license key. No network request is made during validation.
+- **Data Storage:** All vault data is stored locally at `~/.loredocs/` in SQLite format. Your vault data is never sent to cloud services or external servers.
+- **Pro License Validation:** Pro tier activation uses offline Ed25519 cryptography to validate your license key. No network request is made during validation itself (the separate startup revocation-list fetch is described under Network calls below).
 - **Telemetry:** LoreDocs does not collect or transmit telemetry or usage data.
-- **Network calls:** Pro semantic search downloads the `BAAI/bge-small-en-v1.5` embedding model from Hugging Face once, on first use. The optional Notion import calls the Notion API with a token you provide. LoreDocs makes no other network calls.
+- **Network calls:** Pro semantic search downloads the `BAAI/bge-small-en-v1.5` embedding model from Hugging Face once, on first use. The optional Notion import calls the Notion API with a token you provide. At MCP server startup, LoreDocs also fetches the license revocation list (a static public file at `https://labyrinthanalyticsconsulting.com/revocations.lrl`) in a background thread, at most once per 24 hours. This is a plain GET: no license key, email, purchase ID, or machine identifier is sent, and a failed fetch is ignored. Set `LORE_REVOCATION_REFRESH=0` to disable it. LoreDocs makes no other network calls.
 
 ## How It Works
 

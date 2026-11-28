@@ -9,6 +9,14 @@ none has been reconstructed.
 
 ## v0.1.36 (2026-11-27)
 
+### Documented: startup revocation-list fetch (SH-107480)
+
+- `server.py` calls `license_revocation.refresh_cache_async("loredocs")` at MCP
+  startup: a daemon-thread GET of `https://labyrinthanalyticsconsulting.com/revocations.lrl`,
+  skipped when the cache is under 24h old. No identifiers are sent; failures are
+  ignored. `LORE_REVOCATION_REFRESH=0` disables it. README "Hermes Disclosures"
+  previously claimed no other network calls; corrected. Docs only, no code change.
+
 ### Fixed: vault_update_doc content byte-for-byte (SH-106820), correction to the v0.1.35 record
 
 - The v0.1.35 section below lists SH-106820, but the fix (commit d308375333,
