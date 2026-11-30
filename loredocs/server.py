@@ -631,7 +631,7 @@ async def app_lifespan(app):
     _mcp_server_accepting_connections = True
 
     # Revocation list refresh: one unauthenticated GET at startup (daemon
-    # thread, fail-open, LORE_REVOCATION_REFRESH=0 disables). Never blocks.
+    # thread, fail-open, no opt-out). Never blocks.
     try:
         from .license_revocation import refresh_cache_async
         refresh_cache_async("loredocs")
