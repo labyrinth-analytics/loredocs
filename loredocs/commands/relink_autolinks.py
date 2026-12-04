@@ -20,11 +20,11 @@ Usage:
     # Dry run -- count auto-links that would be purged and docs to process
     loredocs-relink-autolinks --dry-run
 
-    # Relink cooccurrence links only (Free tier, or Pro without Lance index)
+    # Purge all auto links and regenerate cooccurrence links
     loredocs-relink-autolinks
 
-    # Relink cooccurrence + embedding links (Pro tier with Lance index)
-    loredocs-relink-autolinks --include-embeddings
+    # --include-embeddings is deprecated and ignored (SH-107761): embedding
+    # links are no longer generated; existing ones are purged.
 
     # Custom root (e.g. for testing)
     loredocs-relink-autolinks --root /tmp/test-loredocs
@@ -95,9 +95,9 @@ def main():
     )
     parser.add_argument(
         "--include-embeddings", action="store_true",
-        help="Also regenerate auto:embedding links (requires Pro tier + Lance "
-             "index). Without this flag, only auto:cooccurrence links are "
-             "regenerated and existing auto:embedding rows are still purged.",
+        help="Deprecated and ignored: embedding links are no longer "
+             "generated (SH-107761). Existing auto:embedding rows are purged; "
+             "only auto:cooccurrence links are regenerated.",
     )
     args = parser.parse_args()
 
@@ -146,11 +146,10 @@ def main():
     print(f"[OK] Purged {result['purged']} auto-links.")
     print(f"[OK] Regenerated {result['regenerated']} auto-links "
           f"across {result['docs_processed']} documents.")
-    if result["embedding_skipped"]:
-        print("[NOTE] Embedding links were skipped "
-              "(no --include-embeddings, Free tier, or Lance index unavailable).")
-    else:
-        print("[OK] Embedding links regenerated.")
+    print("[NOTE] Embedding links are no longer generated; existing "
+          "auto:embedding links were purged.")
+    if args.include_embeddings:
+        print("[NOTE] --include-embeddings is deprecated and was ignored.")
 
     # SH-107524: report what the subject-relevance gate could not decide.
     print(f"[INFO] documents skipped: {result.get('docs_skipped', 0)}")
@@ -165,9 +164,8 @@ def main():
     print(f"[INFO] gate_undecided: {undecided or 0}")
     print(f"[INFO] cooccurrence_degraded_vaults: {degraded or 0}")
     if undecided or degraded:
-        print("[WARNING] same-family embedding pairs were left unwritten "
-              "because co-occurrence data was incomplete; rerun "
-              "loredocs-relink-autolinks.", file=sys.stderr)
+        print("[WARNING] co-occurrence data was incomplete for some "
+              "vaults; rerun loredocs-relink-autolinks.", file=sys.stderr)
 
     # Post-condition verification: zero cross-vault auto-links remain.
     after = _count_autolinks(db_path)

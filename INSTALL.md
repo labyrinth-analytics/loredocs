@@ -655,18 +655,19 @@ equivalent module form is `python -m loredocs.commands.relink_autolinks`.
 # Preview how many auto-links will be purged and how many docs will be processed.
 loredocs-relink-autolinks --dry-run
 
-# Rebuild cooccurrence links (Free or Pro tier).
+# Rebuild keyword co-occurrence links (Free or Pro tier).
 loredocs-relink-autolinks
 
-# Also rebuild embedding-based links (Pro tier with a Lance index only).
+# --include-embeddings is deprecated and ignored: similarity-based links are no longer generated.
 loredocs-relink-autolinks --include-embeddings
 ```
 
 What it does:
 
 - Purges every `auto:cooccurrence` and `auto:embedding` row from `doc_links`.
-- Regenerates them for all non-deleted documents using the current logic
-  (same-vault only, threshold 5, embeddings on document text not title).
+  Embedding (`auto:embedding`) links from older versions are removed and not replaced.
+- Regenerates co-occurrence links for all non-deleted documents using the current logic
+  (same-vault only, threshold 5).
 - Manual links you created yourself are never touched.
 - Idempotent: running it twice produces the same result.
 - After it runs, zero cross-vault auto-links remain; the script verifies this

@@ -4,6 +4,15 @@ What changed in each release, written for users (not developers).
 
 ---
 
+## Unreleased
+
+### Changed
+
+- `vault_find_related` now uses keyword co-occurrence and your own links only.
+  Automatic similarity-based links are no longer created. To clear old
+  similarity links, run `vault_rebuild_index` or the `loredocs-relink-autolinks`
+  command.
+
 ## v0.1.36 (2026-11-27)
 
 ### Documented

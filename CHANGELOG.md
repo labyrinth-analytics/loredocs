@@ -7,6 +7,21 @@ This file starts at v0.1.23. Earlier releases have customer-facing notes in
 `docs/CHANGELOG.md` only; no technical record was kept before this point and
 none has been reconstructed.
 
+## Unreleased
+
+### Changed: auto:embedding link generation stopped (SH-107761)
+
+- Trigger: SH-107524 LOCKED score failed. CURRENT RELATED 40.8% (gate >=50%),
+  SAME_TYPE 57.7% (gate <=25%). Embedding-based links did not meet the quality
+  gate, so generation was turned off.
+- `storage.py`: save, update, import and relink no longer call
+  `_auto_link_doc_embeddings`. The function is kept dormant, not deleted.
+- `relink_autolinks` purges existing `auto:embedding` rows in addition to
+  `auto:cooccurrence` rows, then regenerates co-occurrence links only.
+- `include_embeddings` (Python) and `--include-embeddings` (CLI
+  `loredocs-relink-autolinks`) are no-ops and are deprecated.
+- Semantic search (`vault_search semantic=true`, Pro) is unchanged.
+
 ## v0.1.36 (2026-11-27)
 
 ### Documented: startup revocation-list fetch (SH-107480)

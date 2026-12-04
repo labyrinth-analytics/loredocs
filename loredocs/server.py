@@ -1837,9 +1837,9 @@ async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
     new documents added after install, but existing documents require a one-time
     rebuild to become searchable semantically.
 
-    Also regenerates auto-discovered document links (auto:cooccurrence and
-    auto:embedding) after the index is rebuilt. Links you created yourself
-    with vault_link_doc are preserved.
+    Also regenerates auto-discovered co-occurrence links (auto:cooccurrence)
+    after the index is rebuilt and removes any old auto:embedding links.
+    Links you created yourself with vault_link_doc are preserved.
     """
     params = RebuildIndexInput(confirm=confirm)
     if not params.confirm:
@@ -1923,7 +1923,7 @@ async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
             # Manual links (label not 'auto:%') are preserved by relink.
             with _rebuild_lock:
                 _rebuild_state['phase'] = 'relinking'
-            res['relink'] = storage.relink_autolinks(include_embeddings=True)
+            res['relink'] = storage.relink_autolinks()
             return res
 
         result = await loop.run_in_executor(None, _rebuild_and_relink)

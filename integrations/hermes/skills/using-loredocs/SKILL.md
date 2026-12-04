@@ -87,9 +87,8 @@ skill handles the switch transparently.
 - **Free tier limits.** Free: 3 vaults, 50 documents per vault, 1 MB per document.
   Pro ($9/mo): unlimited. Check your usage with `vault_tier_status()`.
 
-- **Semantic search requires Pro.** The `vault_find_related` embedding-based links
-  and `vault_search` with `semantic=true` require LoreDocs Pro. Free tier uses FTS5
-  keyword search, which is fast and covers most use cases.
+- **Semantic search requires Pro.** `vault_search` with `semantic=true` requires LoreDocs Pro.
+  Free tier uses FTS5 keyword search, which is fast and covers most use cases.
 
 - **First Pro install requires index build.** After upgrading to Pro, run
   `vault_rebuild_index()` once to build the LanceDB semantic search index. Subsequent

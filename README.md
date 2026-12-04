@@ -190,7 +190,7 @@ plan -- Pro does not add any cloud component.
 | Core MCP tools (create, search, version, tag, inject, import/export) | Yes | Yes |
 | Local-first, no cloud, no telemetry | Yes | Yes |
 | Semantic search (`vault_search semantic=true`, `vault_rebuild_index`) | -- | Yes |
-| Embedding-based document relationships (`vault_find_related`) | Keyword co-occurrence only | Keyword + embedding auto-links |
+| Document relationships (`vault_find_related`) | -- | Keyword co-occurrence auto-links + your own links |
 | Cross-product session linking (`vault_link_session` + 2 more) | -- | Yes (also requires LoreConvo Pro) |
 
 [Upgrade to Pro -- $9/month](https://buy.stripe.com/00w3cndEw0l5b8fek17N601)
@@ -214,7 +214,7 @@ and usage anytime with `vault_tier_status`. Activate a Pro license with `vault_s
 - **Bulk operations**: Import directories, bulk-tag, export manifests
 - **Import from Obsidian**: Point `vault_import_dir` at an Obsidian vault folder and it imports nested folders recursively, keeping tags from YAML frontmatter. Aliases, created dates, and backlinks are not imported. See [INSTALL.md](INSTALL.md#obsidian-vault-import).
 - **Document linking**: Connect related docs across vaults
-- **Embedding-based document relationships (Pro)**: `vault_find_related` returns both keyword co-occurrence and embedding-based auto-links for Pro users. Uses BGE-small-en-v1.5, cosine >= 0.75, same-vault scoped. Embedding links are archived if you downgrade from Pro to Free.
+- **Document relationships (Pro)**: `vault_find_related` returns keyword co-occurrence auto-links (same-vault scoped) plus the links you create yourself with `vault_link_doc`. Embedding-based links are no longer generated.
 - **Cross-product session linking (Pro)**: Automatically links vault documents to the most relevant LoreConvo sessions, and vice versa. Three tools: `vault_link_session`, `vault_get_session_links`, `vault_get_linked_sessions`. Requires both LoreDocs Pro and LoreConvo Pro.
 - **Tier management**: Free/Pro tiers with configurable limits
 - **Local-first**: SQLite database, no cloud dependency, zero API costs

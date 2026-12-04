@@ -193,9 +193,8 @@ Find all documents linked to a given document. Shows linked documents from any v
 **Key parameters:** `doc_id` (required)
 
 **Ranking (SH-107314):** Results are ordered: explicit links first (never
-capped), then auto-linked targets with `auto:embedding` links (Pro only),
-then co-occurrence-only auto targets. Within each auto group, targets are
-ranked by IDF-weighted shared-term strength. A name-family cap limits auto
+capped), then auto-linked targets with keyword co-occurrence links.
+Auto-linked targets are ranked by IDF-weighted shared-term strength. A name-family cap limits auto
 results to 2 per name family (casefolded, alpha-only runs), preventing
 templated siblings from dominating. To regenerate links under the new
 selection rules after upgrade, run `vault_rebuild_index` or the
@@ -237,7 +236,7 @@ Find all documents with a specific tag, across one vault or all vaults.
 
 ### `vault_rebuild_index`
 
-Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this after first installing Pro dependencies (`pip install loredocs[pro]`) or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable. The rebuild also regenerates auto-discovered document links (co-occurrence and embedding); links you created yourself with `vault_link_doc` are kept.
+Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this after first installing Pro dependencies (`pip install loredocs[pro]`) or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable. The rebuild also regenerates keyword co-occurrence document links and removes old similarity links from earlier versions; links you created yourself with `vault_link_doc` are kept.
 
 **When Claude uses it:** When you say "rebuild the search index" or after upgrading to Pro and existing documents are not returning semantic results.
 
