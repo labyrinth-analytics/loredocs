@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "loredocs",
+  "displayName": "LoreDocs",
+  "description": "Durable knowledge vaults for AI projects: store specs, decisions, and guides, then search and inject them into any future session.",
+  "version": "0.1.36",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Labyrinth Analytics Consulting",
+    "url": "https://labyrinthanalyticsconsulting.com"
+  },
+  "homepage": "https://labyrinthanalyticsconsulting.com",
+  "repository": "https://github.com/labyrinth-analytics/loredocs",
+  "license": "BUSL-1.1",
+  "keywords": ["mcp", "knowledge-management", "documentation", "search", "ai-tools"],
+  "suggestedPrompts": [
+    "Create a vault for this project and store the architecture decision we just made",
+    "Search my vaults for the spec covering authentication",
+    "Show me what is in my LoreDocs vaults and which documents are most recent"
+  ]
+}
