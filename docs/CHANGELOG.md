@@ -6,6 +6,12 @@ What changed in each release, written for users (not developers).
 
 ## Unreleased
 
+### Added
+
+- LoreDocs now checks PyPI once at startup and tells you when a newer release
+  is out. If your config pins an older version, the message shows the pin to
+  change. To turn the check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1`.
+
 ### Changed
 
 - `vault_find_related` now uses keyword co-occurrence and your own links only.

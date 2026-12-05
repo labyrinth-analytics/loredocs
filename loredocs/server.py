@@ -3899,6 +3899,9 @@ def get_server_info() -> dict:
     install_kind = detect_install_kind()
     result_copy["install_kind"] = install_kind
 
+    from .update_check import cached_status
+    result_copy["update_check"] = cached_status(result_copy.get("product_version"))
+
     if install_kind == "editable":
         live_version = extract_live_version_from_source()
         if live_version:
@@ -4364,6 +4367,9 @@ def main():
     """Run the LoreDocs MCP server."""
     _compat_emit(_compat_check())
     _check_egg_info_conflict()
+    from . import __version__ as _loredocs_version
+    from .update_check import start_background_check
+    start_background_check(_loredocs_version)
     # Apply tool group gating before starting the server.
     _apply_tool_group_gating()
     # Idle watchdog is installed in app_lifespan() once VaultStorage exists

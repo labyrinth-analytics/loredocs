@@ -465,12 +465,23 @@ If you see this banner, upgrade to the latest version:
 # Update your Claude Code config to pin the latest version
 claude mcp add --scope user \
   loredocs -- \
-  uvx --from loredocs==0.1.35 loredocs
+  uvx --from loredocs==0.1.36 loredocs
 ```
 
-(Replace `0.1.35` with the actual latest version -- check `https://pypi.org/project/loredocs/`.)
+The pin above is the version current when this guide was generated; check `https://pypi.org/project/loredocs/` for newer releases.
 
 Then restart Claude Code or Desktop. The server will no longer hard-exit on idle.
+
+**Update check**
+
+When the server starts, it makes one request to the PyPI JSON API to see whether a
+newer LoreDocs release exists. If one does, it writes a single warning line to stderr
+and `get_server_info` reports `update_check`. The request sends only a generic
+User-Agent (`loredocs-update-check`) and no identifiers. If your MCP config pins
+`loredocs==X`, change the pin to the newer version and restart the client.
+
+To turn the check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1` (or `true`) in the
+server environment. When it is off, no network call is made.
 
 ---
 

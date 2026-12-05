@@ -9,6 +9,18 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Added: startup PyPI update check, opt-out via LOREDOCS_DISABLE_UPDATE_CHECK (SH-108123)
+
+- `loredocs/update_check.py`: `latest_version()` makes one GET to the PyPI JSON
+  API (urllib, User-Agent `loredocs-update-check`, 2s timeout, in-process cache).
+  Errors return None and never raise.
+- `update_status()` returns `disabled` (no network), `unavailable`, or
+  `checked` with `update_available`. Numeric X.Y.Z tuple compare.
+- `start_background_check()` runs on a daemon thread from `main()` and writes one
+  stderr line when a newer release exists. It never blocks startup.
+- `get_server_info` adds `update_check`, read from the cache only so the call
+  never waits on the network.
+
 ### Changed: auto:embedding link generation stopped (SH-107761)
 
 - Trigger: SH-107524 LOCKED score failed. CURRENT RELATED 40.8% (gate >=50%),
