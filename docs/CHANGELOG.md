@@ -131,13 +131,16 @@ What changed in each release, written for users (not developers).
 
 ### Added
 
-- New maintenance command `scripts/cleanup_dangling_cross_links.py` removes
-  cross-product links to LoreConvo sessions that no longer exist. Run it in
-  dry-run mode by default; pass `--execute` to delete. A timestamped backup
-  of `loredocs.db` is taken before any deletion. Pass `--trim` to also trim
-  docs whose auto session links exceed 500 (the new lifetime cap) back to the
-  top 500 by similarity. The tool refuses to run if LoreConvo is not installed
-  or its sessions table is empty.
+- Two new MCP tools for session-link maintenance:
+  - `vault_prune_dangling_links` removes cross-product links to LoreConvo
+    sessions that no longer exist. Runs in dry-run mode by default; pass
+    `execute=True` to delete. A timestamped backup of `loredocs.db` is taken
+    before any deletion. Refuses to run if LoreConvo is not installed or its
+    sessions table is empty.
+  - `vault_trim_overcap_links` trims each document's auto session links to the
+    top 500 by similarity score. Run `vault_prune_dangling_links` first so the
+    kept 500 are not wasted on links to deleted sessions. Manual links are never
+    removed.
 
 ### Changed
 

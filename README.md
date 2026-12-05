@@ -266,7 +266,7 @@ LoreDocs provides <!-- mcp-tool-count:user_facing -->51<!-- /mcp-tool-count --> 
 | `vault_categorize` | Set document category (spec, guide, decision, etc.) |
 | `vault_set_priority` | Set document priority level |
 | `vault_add_note` | Add a note or annotation to a document |
-| `vault_prune_dangling_links` | Remove auto-generated links that reference non-existent documents |
+| `vault_prune_dangling_links` | Remove auto-generated cross-links to LoreConvo sessions that no longer exist |
 | `vault_trim_overcap_links` | Remove excess auto-generated links when link count exceeds the configured cap |
 
 ### Context Injection (9 tools)
