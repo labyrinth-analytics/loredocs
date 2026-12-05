@@ -9,6 +9,11 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Fixed: README v0.1.36 note no longer claims semantic-similarity link ranking (SH-108146)
+
+- `README.md` What's New (v0.1.36): reworded the `vault_find_related` entry.
+  Embedding links were removed by SH-107761, so the ranking claim was stale.
+
 ### Added: startup PyPI update check, opt-out via LOREDOCS_DISABLE_UPDATE_CHECK (SH-108123)
 
 - `loredocs/update_check.py`: `latest_version()` makes one GET to the PyPI JSON

@@ -438,11 +438,11 @@ The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--
 
 ### Fixed
 
-- `vault_find_related` now returns more relevant results. Documents linked
-  by semantic similarity rank above those linked by shared keywords alone,
-  and results are capped at 2 per name family so templated siblings no
-  longer crowd out genuinely related documents. The tool signature and
-  response format are unchanged; only the ordering and selection of
+- `vault_find_related` results are capped at 2 per name family so templated
+  siblings no longer crowd out genuinely related documents. (This release
+  also ranked embedding-based links first; those links were removed in the
+  following release, so ranking now uses co-occurrence links only.) The
+  tool signature and response format are unchanged; only the ordering and selection of
   results improve. To regenerate links under the new rules after upgrade,
   run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
   script.
