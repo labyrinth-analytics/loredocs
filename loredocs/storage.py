@@ -1350,6 +1350,37 @@ def _apply_family_cap(ranked: list, name_of) -> list:
     return kept
 
 
+def _collapse_snapshot_families(ranked: list, name_of, newest_key) -> list:
+    """Keep exactly one item per non-empty name family: the newest member.
+
+    Families come from ``_name_family``.  The newest member is the one with
+    the max ``newest_key(item)`` (tie-break: larger name).  It takes the list
+    position of the family's best-ranked (first) member, so ranking order
+    between different subjects is preserved.  Letterless names (family
+    ``""``) are never collapsed.
+    """
+    best: Dict[str, Any] = {}
+    for item in ranked:
+        family = _name_family(name_of(item))
+        if not family:
+            continue
+        cur = best.get(family)
+        if cur is None or (newest_key(item), name_of(item)) > (
+            newest_key(cur), name_of(cur)
+        ):
+            best[family] = item
+    out: list = []
+    placed: set = set()
+    for item in ranked:
+        family = _name_family(name_of(item))
+        if not family:
+            out.append(item)
+        elif family not in placed:
+            placed.add(family)
+            out.append(best[family])
+    return out
+
+
 def _cooccurrence_candidates(name: str, content: str) -> List[Tuple[str, int]]:
     """Candidate (term, frequency) pool for one document's co-occurrence index."""
     text = " ".join(filter(None, [name, content]))
@@ -5543,7 +5574,8 @@ class VaultStorage:
              Free tier never sees embedding links, so every target is T2;
            - IDF-weighted shared-term strength DESC;
            - target doc id ASC.
-        3. ``_apply_family_cap`` (max 2 per name family) applied to the auto list.
+        3. Auto links are collapsed to one (newest) member per name family
+           (``_collapse_snapshot_families``).
         4. Explicit + auto truncated to ``FIND_RELATED_MAX_RESULTS``.
 
         Strength is the sum over terms shared by probe and target of
@@ -5727,9 +5759,11 @@ class VaultStorage:
                 key=lambda x: (x["_tier"], -x["cooc_strength"], x["id"])
             )
 
-            # 3. Family cap over the ordered auto list.
-            auto_capped = _apply_family_cap(
-                auto_targets, lambda x: x.get("name", "")
+            # 3. Collapse each name family to its newest member.
+            auto_capped = _collapse_snapshot_families(
+                auto_targets,
+                lambda x: x.get("name", ""),
+                lambda x: x.get("updated_at") or "",
             )
 
             # Remove internal sort key before returning.

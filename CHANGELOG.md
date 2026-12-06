@@ -9,6 +9,13 @@ none has been reconstructed.
 
 ## Unreleased
 
+### Changed: related documents collapse same-family copies (SH-108155)
+
+- Related documents: dated or numbered copies of one report (one name family)
+  now collapse to a single result, the newest, so the top related results show
+  different subjects. Applies to automatic links only; explicit links are
+  unchanged.
+
 ### Fixed: README v0.1.36 note no longer claims semantic-similarity link ranking (SH-108146)
 
 - `README.md` What's New (v0.1.36): reworded the `vault_find_related` entry.
