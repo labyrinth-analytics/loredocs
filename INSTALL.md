@@ -97,6 +97,10 @@ Add the Labyrinth Analytics plugin marketplace, then install LoreDocs from it:
 /plugin install loredocs@labyrinth-analytics-claude-plugins
 ```
 
+> **Installed from the claude-community marketplace before?** That marketplace is retired by Anthropic, so reinstall LoreDocs from the Labyrinth Analytics marketplace above.
+>
+> **Sessions that authenticate with an environment token or `apiKeyHelper`** do not load account-synced plugins (the `<name>@synced` form from claude.ai/plugins, Claude Code 2.1.273+ with a Claude account sign-in). In those sessions, install from the Labyrinth Analytics marketplace above, or run LoreDocs with uvx: see [Connecting to Claude Code](#connecting-to-claude-code-for-option-bc-installs).
+
 Then restart Claude Code or Cowork. LoreDocs MCP tools will be available in your next session.
 
 ---
