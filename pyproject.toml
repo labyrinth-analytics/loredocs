@@ -70,6 +70,7 @@ notion = [
 [project.scripts]
 loredocs = "loredocs.server:main"
 loredocs-compat-check = "loredocs.compat_check:main"
+loredocs-openai-pilot = "loredocs.openai_pilot:main"
 loredocs-relink-autolinks = "loredocs.commands.relink_autolinks:main"
 
 [project.urls]

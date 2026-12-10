@@ -56,6 +56,11 @@ LOREDOCS_UPGRADE_URL = "https://buy.stripe.com/00w3cndEw0l5b8fek17N601"
 # loredocs.openai_pilot.main() sets it False (no env var, no config file).
 UPGRADE_HINTS_ENABLED = True
 
+# SH-108469 (found by P-06): app_lifespan() starts a background GET of the
+# license-revocation list. When False the server skips it, so a process that
+# promises no outbound calls makes none. Default True; only the pilot sets it.
+OUTBOUND_REFRESH_ENABLED = True
+
 
 def upgrade_hint(template: str) -> str:
     """The ONLY source of upgrade/purchase text (SH-108469).

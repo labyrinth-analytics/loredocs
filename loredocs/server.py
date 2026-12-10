@@ -632,8 +632,10 @@ async def app_lifespan(app):
     # Revocation list refresh: one unauthenticated GET at startup (daemon
     # thread, fail-open, no opt-out). Never blocks.
     try:
-        from .license_revocation import refresh_cache_async
-        refresh_cache_async("loredocs")
+        from . import license as _license_mod
+        if _license_mod.OUTBOUND_REFRESH_ENABLED:
+            from .license_revocation import refresh_cache_async
+            refresh_cache_async("loredocs")
     except Exception:
         pass
 
