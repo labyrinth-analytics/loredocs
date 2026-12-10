@@ -39,7 +39,6 @@ from .storage import (
     RICH_DOCUMENT_SUFFIXES, extraction_supported, MAX_FILE_SIZE,
 )
 from .tiers import (
-    LOREDOCS_UPGRADE_URL,
     TierLimitError,
     get_tier,
     legacy_tier_notice,
@@ -54,7 +53,7 @@ from .tool_groups import (
     classify_tool,
     resolve_enabled_groups,
 )
-from .license import get_license_status
+from .license import get_license_status, upgrade_hint, upgrade_url
 from .session_id_resolver import resolve_session_id
 from .onboard_tool import run_onboard as _run_onboard
 from .compat_check import check as _compat_check, emit_startup_warnings as _compat_emit
@@ -3588,13 +3587,13 @@ async def vault_set_tier(ctx: Context, tier: str) -> str:
                 return (
                     "Error: Invalid or expired license key in LOREDOCS_PRO. "
                     + status.get("error", "")
-                    + f" Get a new key by upgrading at {LOREDOCS_UPGRADE_URL}."
+                    + upgrade_hint(" Get a new key by upgrading at {url}.")
                 )
             return (
                 "Error: No Pro license key found. "
                 "Set LOREDOCS_PRO=<your-license-key> in your environment and "
-                "restart the server, then call vault_set_tier again. "
-                f"Get a license key by upgrading at {LOREDOCS_UPGRADE_URL}."
+                "restart the server, then call vault_set_tier again."
+                + upgrade_hint(" Get a license key by upgrading at {url}.")
             )
 
     prev_tier = get_tier(storage.root)
@@ -3646,8 +3645,8 @@ def get_license_tier() -> dict:
         upgrade_url -- Stripe checkout link (present when not already Pro)
     """
     status = get_license_status()
-    if not status.get("is_pro"):
-        status["upgrade_url"] = LOREDOCS_UPGRADE_URL
+    if not status.get("is_pro") and upgrade_url() is not None:
+        status["upgrade_url"] = upgrade_url()
     return status
 
 

@@ -38,9 +38,9 @@ TIER_PRO = "pro"
 VALID_TIERS = {TIER_FREE, TIER_PRO}
 
 try:
-    from .license import LOREDOCS_UPGRADE_URL
+    from .license import upgrade_hint, upgrade_url
 except ImportError:
-    from license import LOREDOCS_UPGRADE_URL  # noqa: F401 -- direct import fallback
+    from license import upgrade_hint, upgrade_url  # noqa: F401 -- direct import fallback
 
 
 @dataclass
@@ -359,9 +359,9 @@ class TierEnforcer:
         return get_limits(self.root)
 
     def _upgrade_hint(self) -> str:
-        return (
+        return upgrade_hint(
             "Upgrade to Pro for unlimited usage: "
-            f"{LOREDOCS_UPGRADE_URL} -- then use vault_set_tier with tier='pro' "
+            "{url} -- then use vault_set_tier with tier='pro' "
             "to activate your license."
         )
 
@@ -374,7 +374,8 @@ class TierEnforcer:
             raise TierLimitError(
                 f"Free tier allows at most {lim.max_vaults} vaults "
                 f"(currently have {current_vault_count}). "
-                "Archive or delete an existing vault, or upgrade to Pro.",
+                "Archive or delete an existing vault"
+                + upgrade_hint(", or upgrade to Pro") + ".",
                 upgrade_hint=self._upgrade_hint(),
             )
 
@@ -388,7 +389,8 @@ class TierEnforcer:
             raise TierLimitError(
                 f"Free tier allows at most {lim.max_docs_per_vault} documents per vault "
                 f"(currently have {current_doc_count}{vault_label}). "
-                "Delete some documents or upgrade to Pro.",
+                "Delete some documents"
+                + upgrade_hint(" or upgrade to Pro") + ".",
                 upgrade_hint=self._upgrade_hint(),
             )
 
@@ -404,7 +406,8 @@ class TierEnforcer:
             raise TierLimitError(
                 f"Free tier allows at most {limit_mb} MB total storage "
                 f"(currently using {current_mb:.1f} MB, trying to add {new_mb:.1f} MB). "
-                "Delete documents or upgrade to Pro.",
+                "Delete documents"
+                + upgrade_hint(" or upgrade to Pro") + ".",
                 upgrade_hint=self._upgrade_hint(),
             )
 
@@ -418,7 +421,8 @@ class TierEnforcer:
             raise TierLimitError(
                 f"Free tier allows at most {lim.max_versions_per_doc} versions per document "
                 f"(currently have {current_version_count}{doc_label}). "
-                "Delete old versions or upgrade to Pro.",
+                "Delete old versions"
+                + upgrade_hint(" or upgrade to Pro") + ".",
                 upgrade_hint=self._upgrade_hint(),
             )
 
@@ -451,6 +455,6 @@ class TierEnforcer:
             "versions_per_doc_limit": lim.max_versions_per_doc,
             "is_pro": tier == TIER_PRO,
         }
-        if tier != TIER_PRO:
-            result["upgrade_url"] = LOREDOCS_UPGRADE_URL
+        if tier != TIER_PRO and upgrade_url() is not None:
+            result["upgrade_url"] = upgrade_url()
         return result

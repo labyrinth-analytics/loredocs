@@ -51,6 +51,28 @@ _KEY_PREFIX = "LAB-"
 # Stripe webhook, which emails a signed license key to set as LOREDOCS_PRO.
 LOREDOCS_UPGRADE_URL = "https://buy.stripe.com/00w3cndEw0l5b8fek17N601"
 
+# SH-108469: when False, upgrade_hint() returns "" and upgrade_url() returns
+# None, so no price, link or purchase wording is produced. Default True. Only
+# loredocs.openai_pilot.main() sets it False (no env var, no config file).
+UPGRADE_HINTS_ENABLED = True
+
+
+def upgrade_hint(template: str) -> str:
+    """The ONLY source of upgrade/purchase text (SH-108469).
+
+    `template` may contain "{url}". Returns the formatted text when upgrade
+    hints are enabled, otherwise an empty string. Callers put any leading
+    space or punctuation inside the template so the disabled output is clean.
+    """
+    if not UPGRADE_HINTS_ENABLED:
+        return ""
+    return template.format(url=LOREDOCS_UPGRADE_URL)
+
+
+def upgrade_url():
+    """The checkout URL, or None when upgrade hints are disabled."""
+    return LOREDOCS_UPGRADE_URL if UPGRADE_HINTS_ENABLED else None
+
 
 class LicenseError(Exception):
     """Raised when a license key is invalid, expired, or wrong product."""
@@ -98,8 +120,8 @@ def validate_license_key(key: str) -> dict:
     if not key or not key.startswith(_KEY_PREFIX):
         raise LicenseError(
             "Invalid license key format. "
-            "Keys must start with 'LAB-'. "
-            f"Get a license key by upgrading at {LOREDOCS_UPGRADE_URL}."
+            "Keys must start with 'LAB-'."
+            + upgrade_hint(" Get a license key by upgrading at {url}.")
         )
 
     body = key[len(_KEY_PREFIX):]
@@ -144,9 +166,11 @@ def validate_license_key(key: str) -> dict:
     # Check tier
     if payload.get("tier") != "pro":
         raise LicenseError(
-            "License key does not grant Pro access. "
-            "Contact support at labyrinthanalyticsconsulting.com "
-            f"or upgrade at {LOREDOCS_UPGRADE_URL}."
+            "License key does not grant Pro access."
+            + upgrade_hint(
+                " Contact support at labyrinthanalyticsconsulting.com "
+                "or upgrade at {url}."
+            )
         )
 
     # Check expiry
@@ -158,8 +182,8 @@ def validate_license_key(key: str) -> dict:
             raise LicenseError(f"License key has invalid expiry date format: '{exp}'.")
         if exp_date < date.today():
             raise LicenseError(
-                f"License key expired on {exp}. "
-                f"Renew at {LOREDOCS_UPGRADE_URL}."
+                f"License key expired on {exp}."
+                + upgrade_hint(" Renew at {url}.")
             )
 
     # Revocation check: fail-open on module absence or unexpected errors.

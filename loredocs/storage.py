@@ -38,6 +38,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .fts_query import sanitize_fts_query, validate_fts_query
 from .tiers import TierEnforcer, TierLimitError, get_tier, TIER_PRO  # noqa: F401 (re-exported)
+from .license import upgrade_hint as _upgrade_hint_text  # SH-108469: sole source of upgrade text
 from .version_storage import (
     HistoryDivergedError, RecoveryAbortedError, DocumentLockedError,
     LockUnusableError, HistoryBudgetExceededError,
@@ -3302,7 +3303,8 @@ class VaultStorage:
                         f"Vault history budget exceeded: current="
                         f"{current_history_bytes} bytes, archived content="
                         f"{outgoing_current_bytes} bytes, cap={cap} bytes. "
-                        f"Remove old versions or upgrade tier."
+                        f"Remove old versions"
+                        + _upgrade_hint_text(" or upgrade tier") + "."
                     )
 
                 from_version = version_count  # current version to archive
@@ -3707,8 +3709,8 @@ class VaultStorage:
         result = self.get_document(doc_id)
         if version_rotated and result:
             result['version_rotated_warning'] = (
-                'Free-tier version cap reached; oldest version rotated out. '
-                'Upgrade to Pro for unlimited version history.'
+                'Free-tier version cap reached; oldest version rotated out.'
+                + _upgrade_hint_text(' Upgrade to Pro for unlimited version history.')
             )
         if extraction_warning and result:
             result["extraction_warning"] = extraction_warning
