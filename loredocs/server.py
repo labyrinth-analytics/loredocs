@@ -3627,7 +3627,10 @@ async def vault_set_tier(ctx: Context, tier: str) -> str:
 # License tier diagnostic
 # ---------------------------------------------------------------------------
 
-@mcp.tool(title="Get License Tier", name="get_license_tier")
+@mcp.tool(
+    title="Get License Tier", name="get_license_tier",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 def get_license_tier() -> dict:
     """Return the current LoreDocs license tier and status.
 
@@ -3653,7 +3656,10 @@ def get_license_tier() -> dict:
 # Requires LoreConvo to be installed. Pro tier only for auto-links.
 # ---------------------------------------------------------------------------
 
-@mcp.tool(title="Link Session to Doc", name="vault_link_session")
+@mcp.tool(
+    title="Link Session to Doc", name="vault_link_session",
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 def vault_link_session(
     ctx: Context,
     *,
@@ -3700,7 +3706,10 @@ def vault_link_session(
     )
 
 
-@mcp.tool(title="Get Session Links for Doc", name="vault_get_session_links")
+@mcp.tool(
+    title="Get Session Links for Doc", name="vault_get_session_links",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 def vault_get_session_links(ctx: Context, doc_id: str, limit: int = 5) -> dict:
     """Return cross-product LoreConvo sessions linked to a LoreDocs document.
 
@@ -3746,7 +3755,10 @@ def vault_get_session_links(ctx: Context, doc_id: str, limit: int = 5) -> dict:
     )
 
 
-@mcp.tool(title="Get Linked Sessions", name="vault_get_linked_sessions")
+@mcp.tool(
+    title="Get Linked Sessions", name="vault_get_linked_sessions",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 def vault_get_linked_sessions(ctx: Context, session_id: str | None = None, limit: int = 5, lore_session_id: Optional[str] = None) -> dict:
     """Return LoreDocs documents linked to a given LoreConvo session.
 
@@ -3796,7 +3808,10 @@ def vault_get_linked_sessions(ctx: Context, session_id: str | None = None, limit
 # WG-32 D-31: Maintenance -- prune dangling auto links / trim over-cap docs
 # ---------------------------------------------------------------------------
 
-@mcp.tool(title="Prune Dangling Auto Links", name="vault_prune_dangling_links")
+@mcp.tool(
+    title="Prune Dangling Auto Links", name="vault_prune_dangling_links",
+    annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
+)
 def vault_prune_dangling_links(ctx: Context, execute: bool = False, confirm_path: str = None, force_high_ratio: bool = False) -> dict:
     """Find and optionally delete dangling auto cross-product links.
 
@@ -3839,7 +3854,10 @@ def vault_prune_dangling_links(ctx: Context, execute: bool = False, confirm_path
         return {"ok": False, "error": str(exc)}
 
 
-@mcp.tool(title="Trim Over-Cap Auto Links", name="vault_trim_overcap_links")
+@mcp.tool(
+    title="Trim Over-Cap Auto Links", name="vault_trim_overcap_links",
+    annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
+)
 def vault_trim_overcap_links(ctx: Context, execute: bool = False) -> dict:
     """Trim each doc's auto session links to the top 500 by similarity_score.
 
@@ -3878,7 +3896,10 @@ def vault_trim_overcap_links(ctx: Context, execute: bool = False) -> dict:
 # Compatibility guard
 # ---------------------------------------------------------------------------
 
-@mcp.tool(title="Get Server Info")
+@mcp.tool(
+    title="Get Server Info",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
 def get_server_info() -> dict:
     """Return MCP compatibility status for this LoreDocs server.
 
