@@ -212,10 +212,45 @@ Restart Codex after saving the file. LoreDocs MCP tools will be available in the
 
 ---
 
-## Connecting to Claude Desktop (Chat)
+## Claude Desktop (Chat and Home): install the plugin so skills load
 
-Claude Desktop is the standalone desktop app (Cmd+Space, search "Claude"). You can add
-LoreDocs to it so your conversations there can read and write your vaults -- the same
+Claude Desktop is the standalone desktop app (Cmd+Space, search "Claude"). Chat and the
+merged Home tab need two things: the LoreDocs **skills** (they tell Claude when to search
+and save to your vaults) and the LoreDocs **MCP tools** (the server that reads and writes
+your vaults). The steps below install the skills. Adding the MCP server alone does not
+install the skills, so do both.
+
+### Install the plugin
+
+1. Open **Customize > Plugins > Add > Add marketplace**. Enter `labyrinth-analytics/claude-plugins` and click **Sync**.
+2. If Desktop shows "A marketplace with the same name ... already exists", the marketplace was already added (for example from Claude Code). Do not add it again. Cancel and browse the existing marketplace instead.
+3. Under **Plugins**, browse the marketplace list. Click **Add** on LoreDocs (v0.1.36).
+4. Quit Claude Desktop with **Cmd+Q** and reopen it. In Chat, ask Claude to list its LoreDocs skills. `loredocs` and `using-loredocs` should appear.
+
+If Chat still does not list the skills after step 4, add them under **Settings > Plugins > Add** by uploading the skill folder as a zip.
+
+### Before you install: remove duplicates
+
+- **Older uploaded copy.** If you uploaded LoreDocs by hand earlier (it shows as "By you" under Plugins), remove that copy first.
+- **Duplicate MCP server.** If you also have a Local dev MCP server named `loredocs`, disable it. Two servers with the same name give Chat duplicate tools.
+
+### LoreDocs on a second device
+
+The plugin install does not by itself give Chat on another device the LoreDocs tools. If Chat
+on that device needs them, also add the MCP entry in the next section on that device.
+
+### Large documents from Chat
+
+Chat cannot pass large DDL or other long text inline to LoreDocs, because the vault server
+runs on your Mac. Give Claude a file path instead, and use the file-based ingest described in
+"Adding Documents to Your Vault" above.
+
+## Adding the LoreDocs MCP tools to Claude Desktop
+
+This section adds the MCP server, which gives Chat the LoreDocs tools. It does not install
+the skills; do the plugin install above as well.
+
+Claude Desktop lets your conversations there read and write your vaults -- the same
 vaults that Claude Code uses.
 
 ### Find your config file
