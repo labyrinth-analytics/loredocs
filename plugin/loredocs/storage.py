@@ -1302,11 +1302,25 @@ def _vault_idf(n: int, df: int) -> float:
     return math.log((n + 1) / (1 + df))
 
 
-# SH-108239: an auto:cooccurrence target must share terms worth at least this
-# many "one term found in exactly two vault documents" to be returned by
-# find_related_docs. Template vocabulary (df near N) weighs about 0, so it
-# cannot reach the floor however many template terms are shared.
-_COOC_MIN_RARE_EQUIVALENTS = 3.0
+def _is_informative_term(n: int, df: int) -> bool:
+    """True when a shared term is specific enough to count toward the floor.
+
+    Informative means ``df <= max(2, n // 2)``: the term appears in at most
+    half the vault. Template vocabulary (df near n) is excluded so it cannot
+    add up to a floor pass (SH-108713).
+    """
+    return df <= max(2, n // 2)
+
+
+# SH-108239 / SH-108713: an auto:cooccurrence target must share informative
+# terms (see _is_informative_term) worth at least this many "one term found in
+# exactly two vault documents" to be returned by find_related_docs. Template
+# vocabulary (df near N) is excluded from the floor strength, so it cannot
+# reach the floor however many template terms are shared. Measured: the old
+# value 3.0 over all shared terms dropped real subject overlap (4 terms at
+# df=3 in a 6-doc vault score 2.24 < 2.54; df~8 siblings in a 40-doc vault).
+# When N < 3 no floor applies at all (the IDF of a shared term is 0 for N=2).
+_COOC_MIN_RARE_EQUIVALENTS = 1.0
 
 
 def _name_family(name: str) -> str:
@@ -5583,9 +5597,14 @@ class VaultStorage:
              Free tier never sees embedding links, so every target is T2;
            - IDF-weighted shared-term strength DESC;
            - target doc id ASC.
-        2b. Co-occurrence targets weaker than ``_COOC_MIN_RARE_EQUIVALENTS *
-           _vault_idf(N, 2)`` are dropped (SH-108239); the result may be
-           shorter than ``FIND_RELATED_MAX_RESULTS`` or have no auto part.
+        2b. Co-occurrence targets whose strength over *informative* shared
+           terms (df <= max(2, N // 2)) is below ``_COOC_MIN_RARE_EQUIVALENTS
+           * _vault_idf(N, 2)`` are dropped (SH-108239, SH-108713); the
+           result may be shorter than ``FIND_RELATED_MAX_RESULTS`` or have no
+           auto part. When the vault has fewer than 3 documents NO floor is
+           applied (for N=2 the IDF of a shared term is 0, so any floor would
+           keep or drop everything; link generation's min_shared_terms gate
+           is the only filter). Ranking strength still uses all shared terms.
         3. Auto links are collapsed to one (newest) member per name family
            (``_collapse_snapshot_families``).
         4. Explicit + auto truncated to ``FIND_RELATED_MAX_RESULTS``.
@@ -5741,22 +5760,33 @@ class VaultStorage:
                     tid = item["id"]
                     terms = shared_terms.get(tid, [])
                     strength = 0.0
+                    floor_strength = 0.0
                     for term in terms:
-                        strength += _vault_idf(N, df_map.get(term, 0))
+                        term_df = df_map.get(term, 0)
+                        idf = _vault_idf(N, term_df)
+                        strength += idf
+                        if _is_informative_term(N, term_df):
+                            floor_strength += idf
                     item["cooc_strength"] = strength
+                    item["_floor_strength"] = floor_strength
             else:
                 for item in auto_targets:
                     item["cooc_strength"] = 0.0
+                    item["_floor_strength"] = 0.0
 
             # SH-108239: drop co-occurrence targets whose strength is below the
             # floor. Explicit links were collected above and are never filtered;
             # embedding-only targets carry no co-occurrence strength to judge.
-            floor = _COOC_MIN_RARE_EQUIVALENTS * _vault_idf(N, 2)
-            auto_targets = [
-                item for item in auto_targets
-                if item["label"] != "auto:cooccurrence"
-                or item["cooc_strength"] >= floor
-            ]
+            # N < 3: no floor (explicit; see docstring 2b).
+            if N >= 3:
+                floor = _COOC_MIN_RARE_EQUIVALENTS * _vault_idf(N, 2)
+                auto_targets = [
+                    item for item in auto_targets
+                    if item["label"] != "auto:cooccurrence"
+                    or item["_floor_strength"] >= floor
+                ]
+            for item in auto_targets:
+                item.pop("_floor_strength", None)
 
             # Evidence tier (internal, removed before return). SH-107524:
             # T1 = both auto:cooccurrence and auto:embedding links,
