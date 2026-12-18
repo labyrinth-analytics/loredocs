@@ -174,6 +174,31 @@ vault_add_doc(vault="team-knowledge", name="Team Playbook", path="/absolute/path
 Any agent that calls `vault_inject_by_tag("team-playbook")` reads the same document.
 No copies, no mirrors, no drift.
 
+### Log documents: refresh from a file, or one document per day
+
+LoreDocs has no append tool. Pick the pattern that matches where the log lives.
+
+**A file on disk with a vault copy.** Keep the local file as the working copy and refresh
+the vault copy from it with `vault_update_doc` and `path`:
+
+```
+vault_update_doc(doc_id="<doc-id>", path="/absolute/path/to/log.md")
+```
+
+With `path`, the server reads the file itself and re-extracts its searchable text. Pass
+`path` or `content`, never both. Each refresh that changes the content saves the previous
+version to the document's history. Pro keeps 100 versions per document; Free keeps 5.
+
+**A log that exists only in the vault.** Do not keep appending to one document. Each update
+archives the full previous version, so one ever-growing document uses its version history
+quickly. Store one document per day or per session instead:
+
+```
+vault_add_doc(vault="<vault>", name="Build log 2026-12-17", content="<entries for the day>", tags=["build-log"])
+```
+
+Find them again with `vault_search` or `vault_inject_by_tag("build-log")`.
+
 ## Plans: Free vs Pro
 
 LoreDocs is local-first and free to use. Pro ($9/mo) removes the storage limits and
