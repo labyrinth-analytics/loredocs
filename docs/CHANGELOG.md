@@ -21,9 +21,8 @@ What changed in each release, written for users (not developers).
 - Related-document results now show one entry per report family: dated or
   numbered copies of the same report collapse to the newest, so the top
   results cover different subjects. Links you created yourself are unchanged.
-- The daily license-revocation check can no longer be turned off;
-  `LORE_REVOCATION_REFRESH=0` is now ignored. The check still sends nothing
-  about you, your license, or your vaults.
+- The daily license-revocation check can no longer be turned off. The check
+  still sends nothing about you, your license, or your vaults.
 
 ### Fixed
 
