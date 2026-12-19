@@ -533,6 +533,108 @@ def _resolve_vault_via_storage(storage, vault):
     return result
 
 
+# -- vault_link_doc / vault_unlink_doc / vault_link_project (SH-108896) --
+
+
+def cmd_link_doc(args):
+    """Link two documents (equivalent to vault_link_doc).
+
+    Calls VaultStorage.link_doc() and prints the same messages the MCP tool
+    returns. A missing document exits 1.
+    """
+    storage = _vault_storage_for_doc_ops(args)
+    result = storage.link_doc(
+        args.source_doc, args.target_doc, args.label or "related"
+    )
+    if result is None:
+        print(
+            f"Error: One or both documents not found "
+            f"(source='{args.source_doc}', target='{args.target_doc}').",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if result.get("already_existed"):
+        print(
+            f"Link already exists between '{result['source_doc_name']}' and "
+            f"'{result['target_doc_name']}' (label: {result['label']})."
+        )
+        return
+    print(
+        f"Linked '{result['source_doc_name']}' -> '{result['target_doc_name']}' "
+        f"(label: {result['label']}, link ID: {result['id']})"
+    )
+
+
+def cmd_unlink_doc(args):
+    """Remove a link between two documents (equivalent to vault_unlink_doc).
+
+    Without --label only manually created links are removed.
+    """
+    storage = _vault_storage_for_doc_ops(args)
+    deleted = storage.unlink_doc(args.source_doc, args.target_doc, args.label)
+    if deleted == 0:
+        print(f"No link found between '{args.source_doc}' and '{args.target_doc}'.")
+        return
+    print(
+        f"Removed link between '{args.source_doc}' and '{args.target_doc}' "
+        f"({deleted} row(s) deleted)."
+    )
+
+
+def cmd_link_project(args):
+    """Associate a Claude Project name with a vault (equivalent to vault_link_project)."""
+    storage = _vault_storage_for_doc_ops(args)
+    vault = _resolve_vault_via_storage(storage, args.vault)
+    if not vault:
+        print(f"Error: Vault '{args.vault}' not found.", file=sys.stderr)
+        sys.exit(1)
+    if storage.link_project(vault["id"], args.link_project):
+        print(f"Linked Claude Project '{args.link_project}' to vault '{vault['name']}'.")
+        return
+    print("Error: Could not link project.", file=sys.stderr)
+    sys.exit(1)
+
+
+# -- vault_link_session / vault_get_session_links / vault_get_linked_sessions (SH-108896) --
+
+
+def _print_cross_link_result(result):
+    """Print a cross-link dict as JSON; exit 1 when it reports ok False."""
+    print(json.dumps(result, indent=2, default=str))
+    if result.get("ok") is False:
+        sys.exit(1)
+
+
+def cmd_link_session(args):
+    """Link a LoreConvo session to a doc (equivalent to vault_link_session)."""
+    from loredocs import cross_links
+
+    storage = _vault_storage_for_doc_ops(args)
+    _print_cross_link_result(
+        cross_links.link_session(storage, args.link_session, args.doc_id, args.vault)
+    )
+
+
+def cmd_session_links(args):
+    """Sessions linked to a doc (equivalent to vault_get_session_links)."""
+    from loredocs import cross_links
+
+    storage = _vault_storage_for_doc_ops(args)
+    _print_cross_link_result(
+        cross_links.get_session_links(storage, args.session_links, args.limit)
+    )
+
+
+def cmd_linked_sessions(args):
+    """Docs linked to a session (equivalent to vault_get_linked_sessions)."""
+    from loredocs import cross_links
+
+    storage = _vault_storage_for_doc_ops(args)
+    _print_cross_link_result(
+        cross_links.get_linked_sessions(storage, args.linked_sessions, args.limit)
+    )
+
+
 def cmd_prime(args):
     """Prime a vault's ranked documents into stdout (equivalent to vault_prime).
 
@@ -1308,8 +1410,11 @@ def cmd_import_notion_report(args):
 # -- CLI --
 
 def main():
+    # allow_abbrev=False: --link-project / --linked-projects share a long
+    # prefix; exact flag names only.
     parser = argparse.ArgumentParser(
-        description="Direct LoreDocs query tool (fallback for MCP tools)"
+        description="Direct LoreDocs query tool (fallback for MCP tools)",
+        allow_abbrev=False,
     )
     parser.add_argument("--db-path", help="Explicit path to loredocs.db (auto-discovers if omitted)")
 
@@ -1333,6 +1438,31 @@ def main():
     parser.add_argument("--related", type=str, dest="related",
                         help="List documents linked to a document by ID "
                              "(equivalent to vault_find_related, Pro only)")
+    parser.add_argument("--link-doc", action="store_true", dest="link_doc",
+                        help="Link two documents; use --source-doc, --target-doc, "
+                             "optional --label (equivalent to vault_link_doc)")
+    parser.add_argument("--unlink-doc", action="store_true", dest="unlink_doc",
+                        help="Unlink two documents; use --source-doc, --target-doc, "
+                             "optional --label (equivalent to vault_unlink_doc)")
+    parser.add_argument("--source-doc", type=str, dest="source_doc",
+                        help="Source document ID for --link-doc/--unlink-doc")
+    parser.add_argument("--target-doc", type=str, dest="target_doc",
+                        help="Target document ID for --link-doc/--unlink-doc")
+    parser.add_argument("--label", type=str, dest="label",
+                        help="Link label (--link-doc default 'related'; --unlink-doc "
+                             "default removes manual links only)")
+    parser.add_argument("--link-project", type=str, dest="link_project",
+                        help="Link a Claude Project name to --vault "
+                             "(equivalent to vault_link_project)")
+    parser.add_argument("--link-session", type=str, dest="link_session",
+                        help="Link a LoreConvo session ID to --doc-id in --vault "
+                             "(equivalent to vault_link_session)")
+    parser.add_argument("--session-links", type=str, dest="session_links",
+                        help="List LoreConvo sessions linked to a doc ID "
+                             "(equivalent to vault_get_session_links)")
+    parser.add_argument("--linked-sessions", type=str, dest="linked_sessions",
+                        help="List docs linked to a LoreConvo session ID "
+                             "(equivalent to vault_get_linked_sessions)")
     parser.add_argument("--prime", type=str, dest="prime",
                         help="Prime a vault: load all documents ranked by priority "
                              "under a token cap (equivalent to vault_prime)")
@@ -1444,6 +1574,26 @@ def main():
         cmd_doc_restore(args)
     elif args.related:
         cmd_related(args)
+    elif args.link_doc:
+        if not args.source_doc or not args.target_doc:
+            parser.error("--link-doc requires --source-doc and --target-doc")
+        cmd_link_doc(args)
+    elif args.unlink_doc:
+        if not args.source_doc or not args.target_doc:
+            parser.error("--unlink-doc requires --source-doc and --target-doc")
+        cmd_unlink_doc(args)
+    elif args.link_project:
+        if not args.vault:
+            parser.error("--link-project requires --vault")
+        cmd_link_project(args)
+    elif args.link_session:
+        if not args.doc_id or not args.vault:
+            parser.error("--link-session requires --doc-id and --vault")
+        cmd_link_session(args)
+    elif args.session_links:
+        cmd_session_links(args)
+    elif args.linked_sessions:
+        cmd_linked_sessions(args)
     elif args.prime:
         cmd_prime(args)
     elif args.search:

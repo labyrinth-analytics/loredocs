@@ -32,8 +32,7 @@ from mcp.server.fastmcp import FastMCP, Context
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .storage import (
-    VaultStorage, CROSS_LINK_SCHEMA_VERSION, discover_product_db, DiscoveryError,
-    _CROSS_LINK_EMBEDDING_MODEL,
+    VaultStorage, DiscoveryError,
     HistoryDivergedError, RecoveryAbortedError, DocumentLockedError,
     LockUnusableError, HistoryBudgetExceededError,
     RICH_DOCUMENT_SUFFIXES, extraction_supported, MAX_FILE_SIZE,
@@ -45,7 +44,6 @@ from .tiers import (
     set_tier,
     save_tool_groups,
     TIER_LIMITS,
-    TIER_PRO,
 )
 from .tool_groups import (
     TOOL_GROUPS,
@@ -58,6 +56,7 @@ from .session_id_resolver import resolve_session_id
 from .onboard_tool import run_onboard as _run_onboard
 from .compat_check import check as _compat_check, emit_startup_warnings as _compat_emit
 from . import trust_framing
+from . import cross_links as _cross_links
 
 
 # ---------------------------------------------------------------------------
@@ -3691,22 +3690,7 @@ def vault_link_session(
         reason      -- failure description (generic; details in debug log)
     """
     session_id = resolve_session_id(session_id, lore_session_id, required=True)
-    storage = _get_storage(ctx)
-    try:
-        lc_db = discover_product_db("loreconvo")
-    except DiscoveryError:
-        return {"ok": False, "reason": "Cross-product linking unavailable"}
-    if lc_db is None:
-        return {"ok": False, "reason": "Cross-product linking unavailable"}
-
-    is_pro = get_tier(storage.root) == TIER_PRO
-    return storage.link_session_to_doc(
-        session_id=session_id,
-        doc_id=doc_id,
-        vault_id=vault_id,
-        link_type="manual",
-        is_pro=is_pro,
-    )
+    return _cross_links.link_session(_get_storage(ctx), session_id, doc_id, vault_id)
 
 
 @mcp.tool(
@@ -3730,32 +3714,7 @@ def vault_get_session_links(ctx: Context, doc_id: str, limit: int = 5) -> dict:
         links                   -- list of {target_product, target_id, similarity_score,
                                    link_type, created_at, is_stale}
     """
-    storage = _get_storage(ctx)
-    try:
-        lc_db = discover_product_db("loreconvo")
-    except DiscoveryError:
-        return {
-            "schema_version": CROSS_LINK_SCHEMA_VERSION,
-            "cross_product_available": False,
-            "reason": "Cross-product linking unavailable",
-            "links": [],
-        }
-    if lc_db is None:
-        return {
-            "schema_version": CROSS_LINK_SCHEMA_VERSION,
-            "cross_product_available": False,
-            "reason": "Cross-product linking unavailable",
-            "links": [],
-        }
-
-    is_pro = get_tier(storage.root) == TIER_PRO
-    return storage.get_cross_product_links(
-        source_product="loredocs",
-        source_id=doc_id,
-        current_embedding_model=_CROSS_LINK_EMBEDDING_MODEL,
-        limit=limit,
-        is_pro=is_pro,
-    )
+    return _cross_links.get_session_links(_get_storage(ctx), doc_id, limit)
 
 
 @mcp.tool(
@@ -3779,32 +3738,7 @@ def vault_get_linked_sessions(ctx: Context, session_id: str | None = None, limit
     Returns same structure as vault_get_session_links.
     """
     session_id = resolve_session_id(session_id, lore_session_id, required=True)
-    storage = _get_storage(ctx)
-    try:
-        lc_db = discover_product_db("loreconvo")
-    except DiscoveryError:
-        return {
-            "schema_version": CROSS_LINK_SCHEMA_VERSION,
-            "cross_product_available": False,
-            "reason": "Cross-product linking unavailable",
-            "links": [],
-        }
-    if lc_db is None:
-        return {
-            "schema_version": CROSS_LINK_SCHEMA_VERSION,
-            "cross_product_available": False,
-            "reason": "Cross-product linking unavailable",
-            "links": [],
-        }
-
-    is_pro = get_tier(storage.root) == TIER_PRO
-    return storage.get_cross_product_links(
-        source_product="loreconvo",
-        source_id=session_id,
-        current_embedding_model=_CROSS_LINK_EMBEDDING_MODEL,
-        limit=limit,
-        is_pro=is_pro,
-    )
+    return _cross_links.get_linked_sessions(_get_storage(ctx), session_id, limit)
 
 
 # ---------------------------------------------------------------------------

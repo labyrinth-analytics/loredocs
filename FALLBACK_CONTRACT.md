@@ -20,6 +20,12 @@ while the MCP server is down:
 | `vault_get_doc` | `--get-doc DOC_ID` | One document's full metadata + content. |
 | `vault_doc_history` | `--doc-history DOC_ID` | Version history list (SH-102198; extends the read path). |
 | `vault_find_related` | `--related DOC_ID` | Linked-document list (SH-102201; extends the read path). Pro-only: free tier exits 1 with the upgrade message, same as the MCP tool. |
+| `vault_link_doc` | `--link-doc --source-doc ID --target-doc ID [--label L]` | Manual doc link, label default `related` (SH-108896). Same messages as the MCP tool; missing doc exits 1. |
+| `vault_unlink_doc` | `--unlink-doc --source-doc ID --target-doc ID [--label L]` | Removes manual links only unless `--label` is given (SH-108896). |
+| `vault_link_project` | `--link-project PROJECT_NAME --vault VAULT` | Records a Claude Project name on the vault (SH-108896). Unknown vault exits 1. |
+| `vault_link_session` | `--link-session SESSION_ID --doc-id ID --vault VAULT_ID` | Manual LoreConvo session -> doc link via `loredocs.cross_links` (SH-108896). Prints the tool's dict as JSON; exits 1 when `ok` is false (unknown session, LoreConvo absent). |
+| `vault_get_session_links` | `--session-links DOC_ID [--limit N]` | Sessions linked to a doc via `loredocs.cross_links`; same JSON dict as the MCP tool (SH-108896). LoreConvo absent -> `cross_product_available` false. |
+| `vault_get_linked_sessions` | `--linked-sessions SESSION_ID [--limit N]` | Docs linked to a session via `loredocs.cross_links`; same JSON dict as the MCP tool (SH-108896). |
 | `vault_prime` | `--prime VAULT [--max-tokens N] [--cap-behavior B] [--session-token T] [--max-single-doc-tokens N] [--safety-factor F]` | All-docs priority-ranked injection with a token cap (SH-102595, escalation of SH-102199; extends the read path). |
 
 The delegating ops (`--get-doc`, `--search --semantic`, `--doc-history`,
