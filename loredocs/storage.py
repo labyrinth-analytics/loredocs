@@ -79,6 +79,11 @@ from .storage_helpers import (  # noqa: F401 (re-exported)
     _extract_frontmatter_tags, _parse_json_list, _parse_json_list_tolerant,
     _RELATED_MAX_PER_FAMILY, _name_family, _apply_family_cap,
     _collapse_snapshot_families,
+    _normalize_chunk_text, _chunk_hash, _cosine, _lance_vector_dim,
+)
+from .product_discovery import (  # noqa: F401 (re-exported)
+    DEFAULT_DB_FILENAMES, DiscoveryError, _readonly_sqlite_uri,
+    discover_product_db,
 )
 
 logger = logging.getLogger(__name__)
@@ -92,11 +97,6 @@ DEFAULT_ROOT = Path.home() / ".loredocs"
 CONFIG_FILE = "config.json"
 DB_FILE = "loredocs.db"
 VAULTS_DIR = "vaults"
-
-DEFAULT_DB_FILENAMES = {
-    "loreconvo": "sessions.db",
-    "loredocs": "loredocs.db",
-}
 
 # Cross-product linking (Phase 2b, SH-10727)
 # Increment when cross_product_links schema changes incompatibly.
@@ -248,78 +248,6 @@ FIND_RELATED_MAX_RESULTS = 15
 # File size limits (bytes)
 MAX_FILE_SIZE = 30 * 1024 * 1024  # 30 MB per file (matches Claude Projects)
 
-
-# ---------------------------------------------------------------------------
-# Cross-product path discovery (Phase 2b)
-# ---------------------------------------------------------------------------
-
-class DiscoveryError(Exception):
-    """Raised when an env-var DB path override is set but invalid."""
-
-
-def _readonly_sqlite_uri(path: Path) -> str:
-    """Build a read-only SQLite URI with the filesystem path URL-encoded.
-
-    A bare f-string ``file:{path}?mode=ro`` breaks when the path contains
-    spaces or URI-special characters (``?``, ``#``, ``%``), which sqlite3
-    would then interpret as URI syntax instead of path text. quote() encodes
-    those while leaving ``/`` path separators intact (SH-105513 B3).
-    """
-    from urllib.parse import quote
-    return f"file:{quote(str(path), safe='/')}?mode=ro"
-
-
-def discover_product_db(product: str) -> Optional[Path]:
-    """Return the DB path for another Lore product, or None if not installed.
-
-    Checks the <PRODUCT>_DB_PATH env var first (for testing / non-default install).
-    Validated env paths must be under $HOME, end in .db, and be readable SQLite.
-
-    Raises DiscoveryError only when the env var is explicitly set but the path
-    fails validation (misconfiguration signal worth surfacing). Returns None
-    silently when the product is simply not installed.
-    """
-    import logging as _logging
-    log = _logging.getLogger(__name__)
-
-    env_key = f"{product.upper().replace('-', '_')}_DB_PATH"
-    env_override = os.environ.get(env_key)
-    if env_override:
-        p = Path(env_override)
-        home = Path.home()
-        try:
-            p.resolve().relative_to(home.resolve())
-        except ValueError:
-            raise DiscoveryError(
-                f"{env_key}={env_override!r} is outside $HOME -- refusing to open it"
-            )
-        if p.suffix != ".db":
-            raise DiscoveryError(
-                f"{env_key}={env_override!r} does not end in .db -- check the path"
-            )
-        if not p.exists():
-            raise DiscoveryError(
-                f"{env_key}={env_override!r} set but file does not exist. "
-                f"Check {product} installation or unset {env_key}."
-            )
-        # Validate it is a readable SQLite file
-        try:
-            import sqlite3 as _sqlite3
-            c = _sqlite3.connect(_readonly_sqlite_uri(p), uri=True)
-            c.execute("SELECT 1")
-            c.close()
-        except Exception as exc:
-            raise DiscoveryError(
-                f"{env_key}={env_override!r} is not a readable SQLite file: {exc}"
-            )
-        return p
-
-    default = Path.home() / f".{product}" / DEFAULT_DB_FILENAMES.get(product, f"{product}.db")
-    if default.exists():
-        log.debug("discover_product_db: found %s at default path", product)
-        return default
-    log.debug("discover_product_db: %s not installed (default path absent)", product)
-    return None
 
 # Free tier limits
 FREE_MAX_VAULTS = 3
@@ -862,17 +790,6 @@ SUBJECT_INVALID_REASONS = (
 )
 
 
-def _normalize_chunk_text(text: Optional[str]) -> str:
-    """Lowercase, digit runs -> '#', whitespace collapsed (template hashing)."""
-    return " ".join(re.sub(r"\d+", "#", (text or "").lower()).split())
-
-
-def _chunk_hash(text: Optional[str]) -> str:
-    return hashlib.blake2b(
-        _normalize_chunk_text(text).encode("utf-8"), digest_size=8
-    ).hexdigest()
-
-
 def _lance_scan(table: Any, where: str, columns: List[str]) -> List[Dict[str, Any]]:
     """Plain filtered scan (no vector query) of the Lance docs table."""
     n = table.count_rows(where)
@@ -882,11 +799,6 @@ def _lance_scan(table: Any, where: str, columns: List[str]) -> List[Dict[str, An
         table.search().where(where, prefilter=True)
         .select(columns).limit(n).to_list()
     )
-
-
-def _lance_vector_dim(table: Any) -> int:
-    """Embedding dimension from the LIVE Lance schema, never a code constant."""
-    return int(table.schema.field("vector").type.list_size)
 
 
 def _template_chunk_hashes(lance_index: Any, vault_id: str) -> set:
@@ -916,15 +828,6 @@ def _template_chunk_hashes(lance_index: Any, vault_id: str) -> set:
         h for h, docs in docs_by_hash.items()
         if len(docs) >= threshold and len(families_by_hash[h]) > 1
     }
-
-
-def _cosine(a: List[float], b: List[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if na == 0.0 or nb == 0.0:
-        return 0.0
-    return dot / (na * nb)
 
 
 def _classify_doc_rows(

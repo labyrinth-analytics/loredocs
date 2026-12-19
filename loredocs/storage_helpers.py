@@ -2,11 +2,12 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 import time
 import unicodedata
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -250,3 +251,28 @@ def _collapse_snapshot_families(ranked: list, name_of, newest_key) -> list:
             placed.add(family)
             out.append(best[family])
     return out
+
+
+def _normalize_chunk_text(text: Optional[str]) -> str:
+    """Lowercase, digit runs -> '#', whitespace collapsed (template hashing)."""
+    return " ".join(re.sub(r"\d+", "#", (text or "").lower()).split())
+
+
+def _chunk_hash(text: Optional[str]) -> str:
+    return hashlib.blake2b(
+        _normalize_chunk_text(text).encode("utf-8"), digest_size=8
+    ).hexdigest()
+
+
+def _lance_vector_dim(table: Any) -> int:
+    """Embedding dimension from the LIVE Lance schema, never a code constant."""
+    return int(table.schema.field("vector").type.list_size)
+
+
+def _cosine(a: List[float], b: List[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    return dot / (na * nb)
