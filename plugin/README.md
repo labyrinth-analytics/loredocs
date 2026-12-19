@@ -1,4 +1,4 @@
-# LoreDocs v0.1.36
+# LoreDocs v0.1.37
 
 [![labyrinth-analytics/loredocs MCP server](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs/badges/score.svg)](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs)
 
@@ -173,6 +173,31 @@ vault_add_doc(vault="team-knowledge", name="Team Playbook", path="/absolute/path
 
 Any agent that calls `vault_inject_by_tag("team-playbook")` reads the same document.
 No copies, no mirrors, no drift.
+
+### Log documents: refresh from a file, or one document per day
+
+LoreDocs has no append tool. Pick the pattern that matches where the log lives.
+
+**A file on disk with a vault copy.** Keep the local file as the working copy and refresh
+the vault copy from it with `vault_update_doc` and `path`:
+
+```
+vault_update_doc(doc_id="<doc-id>", path="/absolute/path/to/log.md")
+```
+
+With `path`, the server reads the file itself and re-extracts its searchable text. Pass
+`path` or `content`, never both. Each refresh that changes the content saves the previous
+version to the document's history. Pro keeps 100 versions per document; Free keeps 5.
+
+**A log that exists only in the vault.** Do not keep appending to one document. Each update
+archives the full previous version, so one ever-growing document uses its version history
+quickly. Store one document per day or per session instead:
+
+```
+vault_add_doc(vault="<vault>", name="Build log 2026-12-17", content="<entries for the day>", tags=["build-log"])
+```
+
+Find them again with `vault_search` or `vault_inject_by_tag("build-log")`.
 
 ## Plans: Free vs Pro
 
@@ -434,41 +459,30 @@ The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--
 
 <!-- WHATS_NEW:START -->
 
-## v0.1.36 (2026-11-27)
+## v0.1.37 (2026-12-18)
+
+### Added
+
+- LoreDocs now checks PyPI once at startup and tells you when a newer release
+  is out. If your config pins an older version, the message shows the pin to
+  change. To turn the check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1`.
+
+### Changed
+
+- `vault_find_related` now uses keyword co-occurrence and your own links only.
+  Automatic similarity-based links are no longer created. To clear old
+  similarity links, run `vault_rebuild_index` or the `loredocs-relink-autolinks`
+  command.
+- Related-document results now show one entry per report family: dated or
+  numbered copies of the same report collapse to the newest, so the top
+  results cover different subjects. Links you created yourself are unchanged.
+- The daily license-revocation check can no longer be turned off;
+  `LORE_REVOCATION_REFRESH=0` is now ignored. The check still sends nothing
+  about you, your license, or your vaults.
 
 ### Fixed
 
-- `vault_find_related` results are capped at 2 per name family so templated
-  siblings no longer crowd out genuinely related documents. (This release
-  also ranked embedding-based links first; those links were removed in the
-  following release, so ranking now uses co-occurrence links only.) The
-  tool signature and response format are unchanged; only the ordering and selection of
-  results improve. To regenerate links under the new rules after upgrade,
-  run `vault_rebuild_index` or the `loredocs-relink-autolinks` console
-  script.
-- `vault_rebuild_index` now also regenerates the automatic document links, so
-  links no longer go stale after a rebuild. Links you created yourself are
-  kept.
-- `vault_update_doc` now stores your content exactly as you send it. A
-  trailing newline or leading blank lines are no longer trimmed, so an updated
-  document matches what `vault_add_doc` would have stored.
-- Refreshing a document from a file with `vault_update_doc(path=...)` now
-  refuses a file over the size limit before reading it, instead of loading it
-  first. Scanning a spreadsheet for formulas no longer risks using excessive
-  memory on a very large or malformed file. The per-document link limit now
-  counts links in both directions.
-- A directory import now reports a new file that failed to import instead of
-  skipping it silently, and database backups are readable only by you.
-- Secret redaction now recognises Lore license keys, so a key that appears in
-  an error message is hidden along with other credentials.
-- Corrected the setting for the optional idle-exit backstop: it is enabled
-  only by `LOREDOCS_ENABLE_IDLE_BACKSTOP=1` or `true` in lowercase.
-
-### Improved
-
-- Hybrid search (Pro) gives exact keyword matches more weight than
-  meaning-only matches, so results that contain your search terms rank higher.
-- Improved license validation.
+- Secret redaction now also catches temporary AWS access key IDs.
 
 <!-- WHATS_NEW:END -->
 

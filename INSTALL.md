@@ -504,7 +504,7 @@ If you see this banner, upgrade to the latest version:
 # Update your Claude Code config to pin the latest version
 claude mcp add --scope user \
   loredocs -- \
-  uvx --from loredocs==0.1.36 loredocs
+  uvx --from loredocs==0.1.37 loredocs
 ```
 
 The pin above is the version current when this guide was generated; check `https://pypi.org/project/loredocs/` for newer releases.

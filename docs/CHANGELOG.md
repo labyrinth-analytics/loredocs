@@ -4,7 +4,7 @@ What changed in each release, written for users (not developers).
 
 ---
 
-## Unreleased
+## v0.1.37 (2026-12-18)
 
 ### Added
 
@@ -18,6 +18,16 @@ What changed in each release, written for users (not developers).
   Automatic similarity-based links are no longer created. To clear old
   similarity links, run `vault_rebuild_index` or the `loredocs-relink-autolinks`
   command.
+- Related-document results now show one entry per report family: dated or
+  numbered copies of the same report collapse to the newest, so the top
+  results cover different subjects. Links you created yourself are unchanged.
+- The daily license-revocation check can no longer be turned off;
+  `LORE_REVOCATION_REFRESH=0` is now ignored. The check still sends nothing
+  about you, your license, or your vaults.
+
+### Fixed
+
+- Secret redaction now also catches temporary AWS access key IDs.
 
 ## v0.1.36 (2026-11-27)
 

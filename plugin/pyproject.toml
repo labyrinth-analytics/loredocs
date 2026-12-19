@@ -1,6 +1,6 @@
 [project]
 name = "loredocs-plugin"
-version = "0.1.36"
+version = "0.1.37"
 requires-python = ">=3.11,<3.15"
 dependencies = [
     "mcp[cli]==1.30.0",

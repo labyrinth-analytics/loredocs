@@ -7,7 +7,7 @@ This file starts at v0.1.23. Earlier releases have customer-facing notes in
 `docs/CHANGELOG.md` only; no technical record was kept before this point and
 none has been reconstructed.
 
-## Unreleased
+## v0.1.37 (2026-12-18)
 
 ### Changed: related documents collapse same-family copies (SH-108155)
 
@@ -45,6 +45,35 @@ none has been reconstructed.
 - `include_embeddings` (Python) and `--include-embeddings` (CLI
   `loredocs-relink-autolinks`) are no-ops and are deprecated.
 - Semantic search (`vault_search semantic=true`, Pro) is unchanged.
+
+### Changed: revocation refresh opt-out removed (SH-107711)
+
+- `LORE_REVOCATION_REFRESH` is no longer read by the license revocation
+  refresh (canonical module and generated product copies). The refresh runs
+  with the variable set to 0; a test asserts it.
+
+### Changed: find_related co-occurrence floor counts informative terms only (SH-108713, SH-108239)
+
+- The strength floor counts shared terms with df <= max(2, N//2); no floor
+  when the vault has fewer than 3 docs.
+
+### Added: safety hints and single-source upgrade text (SH-108469)
+
+- Four MCP safety hints (readOnly/destructive/idempotent/openWorld) completed
+  on 7 tools. `upgrade_hint()`/`upgrade_url()` are the single source of
+  upgrade text.
+- New console script `loredocs-openai-pilot` (`loredocs/openai_pilot.py`):
+  local OpenAI-directory readiness validation only. Allowlisted 8-tool
+  surface, path-free `vault_add_doc`, no upgrade text, no startup network.
+  The default `loredocs` entry point never imports it. Not customer-facing.
+
+### Fixed: ASIA-prefixed AWS STS key IDs redacted (SH-108129)
+
+### Packaging
+
+- Generated `plugin/` root, `check_plugin_root` gate, plugin-mode smoke job
+  (SH-108652); Antigravity bundle (SH-107901); PyPI classifier
+  Development Status :: 5 - Production/Stable.
 
 ## v0.1.36 (2026-11-27)
 

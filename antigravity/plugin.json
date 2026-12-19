@@ -3,7 +3,7 @@
   "name": "loredocs",
   "displayName": "LoreDocs",
   "description": "Durable knowledge vaults for AI projects: store specs, decisions, and guides, then search and inject them into any future session.",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Labyrinth Analytics Consulting",
