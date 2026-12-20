@@ -11,6 +11,9 @@ What changed in each release, written for users (not developers).
 - LoreDocs now checks PyPI once at startup and tells you when a newer release
   is out. If your config pins an older version, the message shows the pin to
   change. To turn the check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1`.
+- The fallback script can now link and unlink documents, record a Claude
+  Project on a vault, and link LoreConvo sessions to documents, matching the
+  MCP tools.
 
 ### Changed
 

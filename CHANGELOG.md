@@ -9,6 +9,23 @@ none has been reconstructed.
 
 ## v0.1.37 (2026-12-18)
 
+### Added: fallback script linking operations (SH-108896)
+
+- `scripts/query_loredocs.py` gains `--link-doc`, `--unlink-doc`,
+  `--link-project`, `--link-session`, `--session-links` and
+  `--linked-sessions`, with the same messages and JSON as the MCP tools
+  (`FALLBACK_CONTRACT.md`).
+- Session cross-linking moved out of `server.py` into the new
+  `loredocs/cross_links.py`, shared by the server and the fallback script.
+
+### Changed: storage.py split into modules (SH-108960)
+
+- Text extraction, schema, link/keyword/family helpers and product discovery
+  moved from `storage.py` to `text_extraction.py`, `storage_schema.py`,
+  `storage_helpers.py` and `product_discovery.py`. `storage.py` re-exports
+  them, so imports are unchanged. `storage.py` is now under the 256 KB
+  plugin file limit.
+
 ### Changed: related documents collapse same-family copies (SH-108155)
 
 - Related documents: dated or numbered copies of one report (one name family)
