@@ -6,7 +6,7 @@ Your AI project's knowledge base. Organized, searchable, version-tracked.
 
 LoreDocs gives Claude persistent access to your project documentation -- specs, guides, architecture decisions, reference docs -- so it never loses context between sessions. Works with Claude Code, Cowork, Cursor, OpenAI Codex, and Hermes Agent.
 
-> Install directly from Claude Code's plugin marketplace, or via PyPI: `uvx loredocs`
+> Install directly from Claude Code's plugin marketplace, or from PyPI (https://pypi.org/project/loredocs/). LoreDocs needs uv; see https://docs.astral.sh/uv/getting-started/installation/
 
 ## Quick Start
 
@@ -453,7 +453,7 @@ EOF
 
 The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--db-path` explicitly). It writes the same schema as the MCP tools, including FTS indexing and on-disk file storage.
 
-`--add-doc` requires the `loredocs` package importable by the Python that runs the script (since v0.1.32 it delegates to the server's own storage layer, so documents get the same relationship indexing as the MCP tools). The same applies to `--workspace`, `--get-doc`, `--prime`, `--import-dir`, document history and restore, and related-document lookup. On a plugin install, run the script with the plugin's `.venv/bin/python`; otherwise `pip install loredocs` first. `--list`, `--info`, and `--search` work with any `python3`.
+`--add-doc` requires the `loredocs` package importable by the Python that runs the script (since v0.1.32 it delegates to the server's own storage layer, so documents get the same relationship indexing as the MCP tools). The same applies to `--workspace`, `--get-doc`, `--prime`, `--import-dir`, document history and restore, and related-document lookup. On a plugin install, run the script with the plugin's `.venv/bin/python`; otherwise install the `loredocs` package from PyPI (https://pypi.org/project/loredocs/) into the interpreter that runs the script first. `--list`, `--info`, and `--search` work with any `python3`.
 
 ## What's New
 

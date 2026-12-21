@@ -6,7 +6,7 @@ Your AI project's knowledge base. Organized, searchable, version-tracked.
 
 LoreDocs gives Claude persistent access to your project documentation -- specs, guides, architecture decisions, reference docs -- so it never loses context between sessions. Works with Claude Code, Cowork, Cursor, OpenAI Codex, and Hermes Agent.
 
-> Install directly from Claude Code's plugin marketplace, or via PyPI: `uvx loredocs`
+> Install directly from Claude Code's plugin marketplace, or from PyPI (https://pypi.org/project/loredocs/). LoreDocs needs uv; see https://docs.astral.sh/uv/getting-started/installation/
 
 ## Quick Start
 
@@ -63,7 +63,7 @@ When using LoreDocs with Hermes Agent:
 - **Data Storage:** All vault data is stored locally at `~/.loredocs/` in SQLite format. Your vault data is never sent to cloud services or external servers.
 - **Pro License Validation:** Pro tier activation uses offline Ed25519 cryptography to validate your license key. No network request is made during validation itself (the separate startup revocation-list fetch is described under Network calls below).
 - **Telemetry:** LoreDocs does not collect or transmit telemetry or usage data.
-- **Network calls:** Pro semantic search downloads the `BAAI/bge-small-en-v1.5` embedding model from Hugging Face once, on first use. The optional Notion import calls the Notion API with a token you provide. At MCP server startup, LoreDocs also fetches the license revocation list (a static public file at `https://labyrinthanalyticsconsulting.com/revocations.lrl`) in a background thread, at most once per 24 hours. This is a plain GET: no license key, email, purchase ID, or machine identifier is sent, and a failed fetch is ignored. This check is part of license validation and cannot be switched off in settings. It sends nothing that identifies you or your license; like any web request, the server host can see your IP address. If the file cannot be reached, nothing changes and the product keeps working. LoreDocs makes no other network calls.
+- **Network calls:** Pro semantic search downloads the `BAAI/bge-small-en-v1.5` embedding model from Hugging Face once, on first use. The optional Notion import calls the Notion API with a token you provide. At MCP server startup, LoreDocs also fetches the license revocation list (a static public file at `https://labyrinthanalyticsconsulting.com/revocations.lrl`) in a background thread, at most once per 24 hours. This is a plain GET: no license key, email, purchase ID, or machine identifier is sent, and a failed fetch is ignored. This check is part of license validation and cannot be switched off in settings. It sends nothing that identifies you or your license; like any web request, the server host can see your IP address. If the file cannot be reached, nothing changes and the product keeps working. At startup LoreDocs also makes one GET to the PyPI JSON API (`https://pypi.org/pypi/loredocs/json`) from a background thread, to see whether a newer release exists. It sends a generic User-Agent and no identifiers. If a newer release exists, it writes one line to the server's stderr. To turn this check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1`; with it set, no request is made. LoreDocs makes no other network calls.
 
 ## How It Works
 
@@ -453,7 +453,7 @@ EOF
 
 The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--db-path` explicitly). It writes the same schema as the MCP tools, including FTS indexing and on-disk file storage.
 
-`--add-doc` requires the `loredocs` package importable by the Python that runs the script (since v0.1.32 it delegates to the server's own storage layer, so documents get the same relationship indexing as the MCP tools). The same applies to `--workspace`, `--get-doc`, `--prime`, `--import-dir`, document history and restore, and related-document lookup. On a plugin install, run the script with the plugin's `.venv/bin/python`; otherwise `pip install loredocs` first. `--list`, `--info`, and `--search` work with any `python3`.
+`--add-doc` requires the `loredocs` package importable by the Python that runs the script (since v0.1.32 it delegates to the server's own storage layer, so documents get the same relationship indexing as the MCP tools). The same applies to `--workspace`, `--get-doc`, `--prime`, `--import-dir`, document history and restore, and related-document lookup. On a plugin install, run the script with the plugin's `.venv/bin/python`; otherwise install the `loredocs` package from PyPI (https://pypi.org/project/loredocs/) into the interpreter that runs the script first. `--list`, `--info`, and `--search` work with any `python3`.
 
 ## What's New
 

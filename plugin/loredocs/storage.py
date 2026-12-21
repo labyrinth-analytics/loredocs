@@ -141,7 +141,7 @@ def _get_cross_link_embedder() -> Any:
 # vault_trim_overcap_links reported over_cap_docs=0 (WG-32 D-40b). This block
 # is the ONE derivation of the rule: every cap count, lowest-first ranking and
 # over-cap grouping in this module calls these helpers. LoreConvo cannot
-# import this package (isolated uvx install), so
+# import this package (isolated uv tool environment), so
 # ron_skills/loreconvo/src/core/loredocs_bridge.py vendors a checked copy of
 # the SQL and the cap; tests/test_loredocs_bridge.py::TestConstantSync
 # asserts the copy matches this file.

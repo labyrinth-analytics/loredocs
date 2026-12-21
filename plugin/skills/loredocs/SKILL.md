@@ -53,7 +53,7 @@ of the `skills/` directory containing this file). The script auto-discovers the 
 script, as do the other operations that call into the server's own storage layer
 (`--workspace`, `--get-doc`, `--prime`, `--import-dir`, document history and restore,
 related-document lookup). On a plugin install use the plugin's own interpreter
-(`<plugin_path>/.venv/bin/python`); otherwise `pip install loredocs` first. A plain
+(`<plugin_path>/.venv/bin/python`); otherwise install the `loredocs` package from PyPI (https://pypi.org/project/loredocs/) first. A plain
 system `python3` without the package exits with an error for those operations.
 `--list`, `--info`, and `--search` work without it.
 

@@ -671,7 +671,7 @@ def _check_egg_info_conflict() -> None:
             logger.warning(
                 "stale loredocs.egg-info detected at %s (missing PKG-INFO). "
                 "This may shadow installed metadata. "
-                "Consider deleting it or running 'pip install -e .' to update.",
+                "Consider deleting it or reinstalling the editable package to update.",
                 egg_info_path,
             )
             continue
@@ -691,7 +691,7 @@ def _check_egg_info_conflict() -> None:
                 "stale loredocs.egg-info detected at %s. "
                 "egg-info version: %s, installed version: %s. "
                 "This may shadow installed metadata. "
-                "Consider deleting it or running 'pip install -e .' to update.",
+                "Consider deleting it or reinstalling the editable package to update.",
                 egg_info_path, egg_version, installed_version,
             )
         else:
@@ -1684,7 +1684,7 @@ class SearchInput(BaseModel):
     vault: Optional[str] = Field(default=None, description="Vault ID or name to search within. Leave empty to search all vaults.")
     limit: int = Field(default=20, description="Max results", ge=1, le=100)
     offset: int = Field(default=0, description="Pagination offset", ge=0)
-    semantic: bool = Field(default=False, description="Use semantic (vector) search instead of keyword-only FTS5. Requires LoreDocs Pro and the Pro deps installed (pip install loredocs[pro]).")
+    semantic: bool = Field(default=False, description="Use semantic (vector) search instead of keyword-only FTS5. Requires LoreDocs Pro and the Pro deps installed (the loredocs[pro] extra).")
     response_format: ResponseFormat = Field(default=ResponseFormat.MARKDOWN, description="Output format")
 
 
@@ -1721,7 +1721,7 @@ async def vault_search(
     Semantic (semantic=True, Pro only): results combine keyword (FTS5) and
     semantic (LanceDB vector) matches in one ranking, so keyword hits are kept
     and documents are also found by meaning when exact keywords differ. Requires
-    LoreDocs Pro and `pip install loredocs[pro]`. Falls back to FTS5 if the
+    LoreDocs Pro and the loredocs[pro] extra. Falls back to FTS5 if the
     semantic index has not been built yet (run vault_rebuild_index first).
     """
     params = SearchInput(query=query, vault=vault, limit=limit, offset=offset, semantic=semantic, response_format=response_format)
@@ -1832,7 +1832,7 @@ class RebuildIndexInput(BaseModel):
 async def vault_rebuild_index(ctx: Context, confirm: bool = False) -> str:
     """Rebuild the LanceDB semantic search index from all stored documents. Pro only.
 
-    Run this after first installing the Pro deps (pip install loredocs[pro]) or
+    Run this after first installing the Pro deps (the loredocs[pro] extra) or
     after restoring from backup. The index is kept in sync automatically for
     new documents added after install, but existing documents require a one-time
     rebuild to become searchable semantically.
@@ -3865,7 +3865,7 @@ def get_server_info() -> dict:
         if live_version:
             result_copy["version_from_source"] = live_version
         existing_note = result_copy.get("note", "")
-        editable_note = "Product version from install-time metadata (frozen at pip install -e); may lag actual source"
+        editable_note = "Product version from install-time metadata (frozen at editable install time); may lag actual source"
         if existing_note:
             result_copy["note"] = existing_note + "; " + editable_note
         else:
@@ -4176,6 +4176,7 @@ def vault_import_notion_setup() -> dict:
     Does not install or modify any packages.
     """
     import sys as _sys
+    from . import __version__ as _loredocs_version
     available, diag = _notion_extra_available()
     if available:
         return {
@@ -4188,10 +4189,10 @@ def vault_import_notion_setup() -> dict:
         or (python and ".venv" in python and "uv" in python)
     )
     if in_uv:
-        install_cmd = "uvx --with loredocs[notion] loredocs-mcp"
+        install_cmd = f"uvx --from 'loredocs[notion]=={_loredocs_version}' loredocs"
         hint = "Re-launch MCP server with: " + install_cmd
     else:
-        install_cmd = f"{python} -m pip install 'loredocs[notion]'"
+        install_cmd = f"{python} -m pip install 'loredocs[notion]=={_loredocs_version}'"
         hint = "Install into this Python: " + install_cmd
     return {
         "status": "not_ready",

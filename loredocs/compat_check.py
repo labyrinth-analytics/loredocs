@@ -16,7 +16,7 @@ Accepted (with documentation):
 
 Usage:
     python -m loredocs.compat_check   (primary path)
-    loredocs-compat-check             (console_scripts alias, pip install only)
+    loredocs-compat-check             (console_scripts alias, pip-installed environments only)
 
 Exit codes: 0=ok, 1=mismatch, 2=undetermined/internal_error, 3=disabled
 """
@@ -66,7 +66,7 @@ def _get_installed_mcp_version() -> Optional[str]:
 def detect_install_kind() -> str:
     """Return 'wheel' or 'editable' based on install method.
 
-    Checks if installed via `pip install -e` (editable) by looking for
+    Checks if installed in editable mode (-e) by looking for
     direct_url.json with "editable": true in the dist-info directory.
     Returns 'wheel' if detection fails or not editable.
     """
@@ -193,7 +193,7 @@ def check() -> Dict:
                 "note": (
                     "Cannot determine installed mcp version; compatibility unverified. "
                     "Set LOREDOCS_MCP_ACCEPTED_VERSIONS=<version> if running a known version, "
-                    "or reinstall mcp (pip install mcp) to restore dist metadata."
+                    "or reinstall the mcp package to restore dist metadata."
                 ),
                 "error_detail": None,
             }

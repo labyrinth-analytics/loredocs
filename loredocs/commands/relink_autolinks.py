@@ -130,7 +130,7 @@ def main():
     except ImportError as exc:
         print(f"[ERROR] Could not import VaultStorage: {exc}", file=sys.stderr)
         print("Ensure LoreDocs is installed:", file=sys.stderr)
-        print("  pip install loredocs", file=sys.stderr)
+        print("  install the loredocs package (https://pypi.org/project/loredocs/)", file=sys.stderr)
         sys.exit(1)
 
     storage = VaultStorage(root=root)

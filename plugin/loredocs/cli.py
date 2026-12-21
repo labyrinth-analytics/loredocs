@@ -467,7 +467,8 @@ def set_notion_token(token):
         keyring.set_password("loredocs", "notion_token", token)
         click.echo("Notion token stored in OS keychain.")
     except ImportError:
-        click.echo("Error: keyring package not installed. Run: pip install 'loredocs[notion]'", err=True)
+        from loredocs import __version__
+        click.echo(f"Error: keyring package not installed. Run: pip install 'loredocs[notion]=={__version__}'", err=True)
         sys.exit(1)
     except Exception as exc:
         click.echo(f"Error: {exc}", err=True)
@@ -515,6 +516,7 @@ def check_notion(runtime):
     """Check Notion import readiness and display diagnostic info."""
     import sys as _sys
     import importlib
+    from loredocs import __version__
 
     python = _sys.executable
 
@@ -530,7 +532,7 @@ def check_notion(runtime):
     except ImportError:
         notion_extra_missing = True
         click.echo(f"[MISSING] notion-client: not installed")
-        click.echo(f"[MISSING] Run: pip install \"loredocs[notion]\"")
+        click.echo(f"[MISSING] Run: pip install 'loredocs[notion]=={__version__}'")
 
     # Check keyring
     try:
@@ -544,19 +546,19 @@ def check_notion(runtime):
     # to install. [r5/PART:distribution H15/H22]
     if notion_extra_missing and not _pip_index_reachable(python):
         click.echo(f"[WARN] pip index connectivity unavailable (offline or mirror-constrained env detected)")
-        click.echo(f"[INFO] Install via mirror: pip install --index-url https://<mirror> \"loredocs[notion]\"")
+        click.echo(f"[INFO] Install via mirror: pip install --index-url https://<mirror> 'loredocs[notion]=={__version__}'")
         click.echo(f"[INFO] Contact your IT administrator if package installs are blocked.")
 
-    # Recommend uvx
+    # Recommend the uv tool runner
     import shutil
     uv_path = shutil.which("uv")
     if uv_path:
         click.echo(f"[OK]  uv found at {uv_path}")
-        click.echo(f"[INFO] Recommended: uvx --with loredocs[notion] loredocs-mcp")
+        click.echo(f"[INFO] Recommended: uvx --from 'loredocs[notion]=={__version__}' loredocs")
         click.echo(f"[INFO] Launches an isolated environment; durable across restarts.")
 
     if not runtime:
-        click.echo(f"[INFO] Or via uvx: uvx --with loredocs[notion] loredocs-mcp")
+        click.echo(f"[INFO] Or via uvx: uvx --from 'loredocs[notion]=={__version__}' loredocs")
 
 
 @cli.group()

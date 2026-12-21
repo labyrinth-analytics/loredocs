@@ -377,7 +377,7 @@ class NotionImporter:
         except ImportError:
             raise NotionImportError(
                 "notion-client is not installed. "
-                "Install with: pip install 'loredocs[notion]'"
+                "Install the loredocs[notion] extra (https://pypi.org/project/loredocs/)"
             )
 
     def _safe_sdk_call(self, fn, *args, **kwargs):
@@ -886,8 +886,7 @@ def _notion_extra_available():
     diag = (
         "loredocs[notion] extra is missing or incomplete. "
         "Missing packages: " + ", ".join(missing) + ". "
-        "Fix: pip install 'loredocs[notion]'  "
-        "or: uvx --with loredocs[notion] loredocs-mcp. "
+        "Fix: install the loredocs[notion] extra (https://pypi.org/project/loredocs/). "
         "Diagnostic: python -m loredocs.cli check-notion"
     )
     return False, diag
