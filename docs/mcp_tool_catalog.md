@@ -211,7 +211,7 @@ FTS5 keyword search. Unquoted `AND`, `OR` and `NOT` are case-insensitive between
 terms; quoted operator words and phrases remain literal. Stray operators
 (leading, trailing or adjacent) are treated as literal words.
 
-**Unreleased:** `semantic=true` (Pro) combines keyword and semantic matches in
+`semantic=true` (Pro) combines keyword and semantic matches in
 one ranking. It does not replace the keyword arm, and no index rebuild is needed
 for this ranking change.
 
