@@ -31,6 +31,7 @@ import platform
 import re
 import sys
 
+from . import credentials
 from .secret_redaction import redact_secrets as _redact_canonical_secrets
 
 # ---------------------------------------------------------------------------
@@ -175,18 +176,15 @@ def resolve_notion_token():
     notion_token is NOT an MCP parameter -- it is never passed through the
     MCP tool interface, so it never appears in MCP host tool-call logs.
     """
-    raw = os.environ.get("NOTION_TOKEN", "").strip()
+    raw = credentials.notion_token_from_env()
     if raw:
         return _SecretStr(raw)
-    try:
-        import keyring
-        stored = keyring.get_password("loredocs", "notion_token")
-        if stored:
-            return _SecretStr(stored)
-    except Exception:
-        pass
+    stored = credentials.keychain_notion_token()
+    if stored:
+        return _SecretStr(stored)
     raise NotionTokenMissingError(
-        "NOTION_TOKEN not found in environment or OS keychain.\n"
+        "Notion token not found.\n"
+        "  Plugin: fill in the Notion integration token in the plugin settings.\n"
         "  Option 1: export NOTION_TOKEN=secret_xxx\n"
         "  Option 2: python3 -m loredocs.cli set-notion-token  (stores in OS keychain)"
     )

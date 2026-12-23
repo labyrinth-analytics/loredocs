@@ -28,6 +28,13 @@
       "description": "Optional. Paste your LoreDocs Pro license key to unlock Pro features. Leave empty to keep the Free tier.",
       "sensitive": true,
       "required": false
+    },
+    "notion_token": {
+      "type": "string",
+      "title": "Notion integration token",
+      "description": "Optional. Notion integration token for Notion import. Leave empty to keep Notion import off.",
+      "sensitive": true,
+      "required": false
     }
   }
 }

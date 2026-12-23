@@ -18,6 +18,7 @@
       ],
       "env": {
         "LOREDOCS_PRO": "${user_config.pro_license_key}",
+        "CLAUDE_PLUGIN_OPTION_NOTION_TOKEN": "${user_config.notion_token}",
         "PYTHONPATH": "",
         "PYTHONHOME": ""
       }

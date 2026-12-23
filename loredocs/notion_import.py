@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional
 
+from . import credentials
 from .notion_checkpoint import (
     _SecretStr,
     NotionTokenMissingError,
@@ -871,10 +872,7 @@ def _notion_extra_available():
     token resolution.
     """
     import importlib
-    checks = [
-        ("notion-client", "notion_client"),
-        ("keyring", "keyring"),
-    ]
+    checks = credentials.notion_required_modules()
     missing = []
     for pkg, import_name in checks:
         try:

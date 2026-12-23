@@ -5,6 +5,7 @@ from pathlib import Path
 
 import click
 
+from . import credentials
 from .storage import VaultStorage
 
 
@@ -285,9 +286,8 @@ def search(query, vault_name, limit):
 @click.option("--no-token-warning", is_flag=True, help="Suppress Pro vault startup warning.")
 def ui(port, no_browser, no_token_warning):
     """Start the LoreDocs web UI (requires loredocs[ui] extra)."""
-    import os
     from .server import run_ui
-    token = os.environ.get("LOREDOCS_UI_TOKEN")
+    token = credentials.ui_token()
     run_ui(port=port, open_browser=not no_browser, token=token, suppress_warning=no_token_warning)
 
 
@@ -463,8 +463,7 @@ def import_notion(vault, page_ids, database_ids, tags, category, checkpoint_file
 def set_notion_token(token):
     """Store NOTION_TOKEN in the OS keychain."""
     try:
-        import keyring
-        keyring.set_password("loredocs", "notion_token", token)
+        credentials.keychain_set_notion_token(token)
         click.echo("Notion token stored in OS keychain.")
     except ImportError:
         from loredocs import __version__
@@ -479,8 +478,7 @@ def set_notion_token(token):
 def clear_notion_token():
     """Remove NOTION_TOKEN from the OS keychain."""
     try:
-        import keyring
-        keyring.delete_password("loredocs", "notion_token")
+        credentials.keychain_clear_notion_token()
         click.echo("Notion token removed from OS keychain.")
     except ImportError:
         click.echo("Error: keyring package not installed.", err=True)
@@ -524,23 +522,17 @@ def check_notion(runtime):
         click.echo(f"[INFO] MCP server Python: {python}")
         click.echo(f"[INFO] Python version: {_sys.version.split()[0]}")
 
-    # Check notion-client
+    # Check notion-client, and keyring where this build uses the keychain
     notion_extra_missing = False
-    try:
-        importlib.import_module("notion_client")
-        click.echo(f"[OK]  notion-client: installed")
-    except ImportError:
-        notion_extra_missing = True
-        click.echo(f"[MISSING] notion-client: not installed")
-        click.echo(f"[MISSING] Run: pip install 'loredocs[notion]=={__version__}'")
-
-    # Check keyring
-    try:
-        importlib.import_module("keyring")
-        click.echo(f"[OK]  keyring: installed")
-    except ImportError:
-        notion_extra_missing = True
-        click.echo(f"[MISSING] keyring: not installed")
+    for pkg, import_name in credentials.notion_required_modules():
+        try:
+            importlib.import_module(import_name)
+            click.echo(f"[OK]  {pkg}: installed")
+        except ImportError:
+            notion_extra_missing = True
+            click.echo(f"[MISSING] {pkg}: not installed")
+            if import_name == "notion_client":
+                click.echo(f"[MISSING] Run: pip install 'loredocs[notion]=={__version__}'")
 
     # Offline/mirror heuristic -- only worth probing when there is something
     # to install. [r5/PART:distribution H15/H22]

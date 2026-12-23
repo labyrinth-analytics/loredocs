@@ -55,6 +55,7 @@ from .license import get_license_status, upgrade_hint, upgrade_url
 from .session_id_resolver import resolve_session_id
 from .onboard_tool import run_onboard as _run_onboard
 from .compat_check import check as _compat_check, emit_startup_warnings as _compat_emit
+from . import credentials
 from . import trust_framing
 from . import cross_links as _cross_links
 
@@ -266,7 +267,7 @@ _load_lockout_state()
 
 def _admin_token_valid() -> bool:
     """Check whether LOREDOCS_ADMIN_TOKEN passes weak-token validation."""
-    token = os.environ.get("LOREDOCS_ADMIN_TOKEN", "")
+    token = credentials.admin_token()
     if not token or len(token) < 16:
         return False
     if token in _WEAK_TOKENS:
@@ -295,7 +296,7 @@ def _check_admin_token(provided: str) -> bool:
             f"[LOREDOCS-SECURITY] Admin token locked out for {remaining}s after repeated failures."
         )
 
-    expected = os.environ.get("LOREDOCS_ADMIN_TOKEN", "")
+    expected = credentials.admin_token()
     if not expected:
         _admin_fail_count += 1
         _persist_lockout_state()
@@ -2881,7 +2882,7 @@ async def vault_get_server_capabilities(ctx: Context) -> str:
         f"  session_cache: {'disabled (multi-worker)' if _SESSION_CACHE_DISABLED else 'enabled'}",
         f"  session_cache_size: {len(_injection_cache)} / {_SESSION_CACHE_MAX_ENTRIES}",
         f"  cap_tools_registered: {cap_tools_enabled}",
-        f"  admin_token_configured: {bool(os.environ.get('LOREDOCS_ADMIN_TOKEN'))}",
+        f"  admin_token_configured: {bool(credentials.admin_token())}",
         f"  admin_token_strength_ok: {admin_token_ok}",
         f"  admin_lockout_active: {time.monotonic() < _admin_lockout_until}",
         f"  default_injection_cap_tokens: {_INJECTION_DEFAULT_CAP}",
@@ -2898,7 +2899,7 @@ async def vault_get_server_capabilities(ctx: Context) -> str:
 # failure rather than a server that runs with the opted-in capability silently
 # missing. This is a binding constraint from SH-13140 disposition.
 if os.environ.get("LOREDOCS_ENABLE_CAP_TOOLS") == "1":
-    if not os.environ.get("LOREDOCS_ADMIN_TOKEN"):
+    if not credentials.admin_token():
         sys.exit(
             "[LOREDOCS-STARTUP-ERROR] LOREDOCS_ENABLE_CAP_TOOLS=1 set but "
             "LOREDOCS_ADMIN_TOKEN is missing. Set a strong token "
