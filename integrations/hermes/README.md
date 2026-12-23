@@ -13,7 +13,8 @@ and semantic search, context injection, and import/export.
 ## Storage
 
 All data is stored locally at `~/.loredocs/` (or override with the
-`LOREDOCS_ROOT` environment variable). Nothing is sent to any cloud service.
+`LOREDOCS_ROOT` environment variable). Your documents are not sent to any cloud
+service.
 
 ## Pro license
 
@@ -29,6 +30,19 @@ and documents).
 ## No telemetry
 
 LoreDocs does not send any telemetry or analytics. All processing is local.
+
+## Network calls
+
+At server start, LoreDocs makes up to two background requests. Neither sends
+your documents, license key, email, or any machine identifier. As with any web
+request, the host can see your IP address.
+
+- **License revocation list:** downloads a small public file from
+  labyrinthanalyticsconsulting.com, at most once every 24 hours. If the download
+  fails, LoreDocs keeps working. As of 0.1.37 this cannot be turned off, and
+  `LORE_REVOCATION_REFRESH=0` no longer has any effect.
+- **Update check:** asks PyPI whether a newer release exists. Set
+  `LOREDOCS_DISABLE_UPDATE_CHECK=1` to turn it off.
 
 ## License
 
