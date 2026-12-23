@@ -17,7 +17,7 @@
         "${CLAUDE_PLUGIN_ROOT}/server.py"
       ],
       "env": {
-        "LOREDOCS_PRO": "",
+        "LOREDOCS_PRO": "${user_config.pro_license_key}",
         "PYTHONPATH": "",
         "PYTHONHOME": ""
       }
