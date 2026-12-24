@@ -40,5 +40,12 @@ def keychain_clear_notion_token():
     raise RuntimeError(_NO_KEYCHAIN)
 
 
+def notion_setting_hint():
+    """What to do when the Notion setting is empty (import stays off); None when it is set."""
+    if notion_token_from_env():
+        return None
+    return "Fill in the Notion integration token in the plugin settings, then restart Claude Code."
+
+
 def notion_required_modules():
     return (("notion-client", "notion_client"),)

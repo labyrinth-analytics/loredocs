@@ -1,8 +1,8 @@
 {
-  "lock_sha256": "03159bf7cd4ce2af25e00aa1a2689e6e60be592dae11973e58e0350c61c2f09f",
+  "lock_sha256": "f2ef1e96c6e15ebfb82272837e45901559cb869a54623fb1cf28323bc6aa224e",
   "product": "loredocs",
   "schema_version": 1,
-  "source_commit": "52bd321962f9e098ae28513701ec34a496e74854",
+  "source_commit": "8af38ce574dedca4766d8605c06da442280d4380",
   "supported_targets": [
     {
       "label": "macOS arm64 >=14.0",

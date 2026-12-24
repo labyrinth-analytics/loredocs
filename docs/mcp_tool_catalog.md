@@ -453,7 +453,9 @@ model: pages are fetched and stored as LoreDocs documents at import time. There
 is no live sync -- later edits in Notion do not propagate. Large imports are
 resumable from a checkpoint file if interrupted.
 
-Requires a Notion integration token. Store it in your OS keychain with
+Requires a Notion integration token. In the Claude Code plugin, fill in
+**Notion integration token** in the plugin settings and restart Claude Code; the
+tool appears only while that setting is filled in. In other installs, store it in your OS keychain with
 `python -m loredocs.cli set-notion-token` (remove it with `clear-notion-token`);
 `python -m loredocs.cli check-notion` reports readiness.
 

@@ -19,4 +19,5 @@ dependencies = [
     "pillow==13.0.0",
     "onnxruntime==1.23.2; python_version < '3.14'",
     "onnxruntime==1.28.0; python_version >= '3.14'",
+    "notion-client==2.3.0",
 ]

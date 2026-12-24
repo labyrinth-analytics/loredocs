@@ -50,6 +50,11 @@ def keychain_clear_notion_token():
     keyring.delete_password(KEYCHAIN_SERVICE, KEYCHAIN_NOTION_USER)
 
 
+def notion_setting_hint():
+    """How to fill in a missing plugin setting; None here, because only the plugin has one."""
+    return None
+
+
 def notion_required_modules():
     """(distribution name, import name) pairs the Notion import needs."""
     return (("notion-client", "notion_client"), ("keyring", "keyring"))

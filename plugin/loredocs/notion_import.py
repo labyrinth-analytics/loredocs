@@ -864,7 +864,8 @@ def _make_signal_handler(checkpoint_manager, checkpoint_data_ref):
 def _notion_extra_available():
     """
     Returns (True, None) if all loredocs[notion] dependencies are importable.
-    Returns (False, diagnostic) if any dependency is missing.
+    Returns (False, diagnostic) if any dependency is missing, or if the
+    plugin build's Notion setting is empty.
 
     Called once at server startup; result cached by the caller.
     Checks the FULL dependency graph so partial installs (notion-client
@@ -880,6 +881,9 @@ def _notion_extra_available():
         except ImportError as exc:
             missing.append(f"{pkg} ({exc})")
     if not missing:
+        hint = credentials.notion_setting_hint()
+        if hint:
+            return False, "Notion import is off. " + hint
         return True, None
     diag = (
         "loredocs[notion] extra is missing or incomplete. "

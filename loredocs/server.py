@@ -4184,6 +4184,9 @@ def vault_import_notion_setup() -> dict:
             "status": "ready",
             "message": "vault_import_notion is enabled.",
         }
+    setting_hint = credentials.notion_setting_hint()
+    if setting_hint:
+        return {"status": "not_ready", "diagnostic": diag, "hint": setting_hint}
     python = _sys.executable
     in_uv = bool(
         os.environ.get("UV_VENV")
