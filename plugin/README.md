@@ -208,7 +208,7 @@ plan -- Pro does not add any cloud component.
 | Vaults | 3 | Unlimited |
 | Documents per vault | 50 | Unlimited |
 | Storage | 500 MB | Unlimited |
-| Version history per document | 5 versions | Unlimited |
+| Version history per document | 5 versions | 100 versions |
 | Full-text search (FTS5) | Yes | Yes |
 | Core MCP tools (create, search, version, tag, inject, import/export) | Yes | Yes |
 | Local-first, no cloud, no telemetry | Yes | Yes |
