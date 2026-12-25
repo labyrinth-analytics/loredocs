@@ -1302,7 +1302,7 @@ def cmd_import_dir(args):
     update_changed = bool(getattr(args, "update_changed", False))
 
     # Delegate to the shared import path (same as MCP vault_import_dir)
-    from loredocs.storage import VaultStorage
+    from loredocs.storage import VaultStorage, group_not_imported
 
     storage = VaultStorage(root=_Path(root))
     result = storage.import_directory_detailed(
@@ -1319,8 +1319,10 @@ def cmd_import_dir(args):
     updated = result["updated"]
     errors = result["errors"]
     unchanged = result["unchanged"]
+    not_imported = result.get("not_imported", [])
 
-    if not results and not changed and not updated and not errors and unchanged == 0:
+    if (not results and not changed and not updated and not errors
+            and not not_imported and unchanged == 0):
         print(f"No files imported from '{args.import_dir}'.")
         print("Check that the directory contains supported files under 30MB.")
         return
@@ -1353,6 +1355,18 @@ def cmd_import_dir(args):
         print(f"Update failed ({len(errors)}):")
         for r in errors:
             print(f"  - {r['original_filename']} - doc_id {r['doc_id']} - {r['error']}")
+    if not_imported:
+        groups = group_not_imported(not_imported)
+        print("")
+        print(f"Not imported ({len(not_imported)}):")
+        for g in groups:
+            if g["count"] > 1:
+                print(f"  - {g['count']} files: {g['error']}")
+            else:
+                print(f"  - {g['files'][0]} - {g['error']}")
+        if any(g["reason"] == "tier_limit" for g in groups):
+            print("The Free tier document cap stopped the import; "
+                  "those files were not stored.")
     warnings = result.get("warnings", [])
     if warnings:
         print("")

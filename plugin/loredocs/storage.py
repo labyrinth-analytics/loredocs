@@ -1246,6 +1246,26 @@ def _reindex_all_docs(conn: sqlite3.Connection, vaults_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
+def group_not_imported(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group ``not_imported`` entries by identical error string, first-seen order.
+
+    Returns a list of ``{"error", "reason", "count", "files"}`` dicts, where
+    ``files`` holds the ``original_filename`` values in input order. This is
+    the single grouping rule renderers import; it renders no text.
+    """
+    groups: Dict[str, Dict[str, Any]] = {}
+    for entry in entries:
+        key = entry["error"]
+        group = groups.get(key)
+        if group is None:
+            group = {"error": key, "reason": entry["reason"], "count": 0, "files": []}
+            groups[key] = group
+        group["count"] += 1
+        group["files"].append(entry["original_filename"])
+    return list(groups.values())
+
+
+# ---------------------------------------------------------------------------
 # Storage class
 # ---------------------------------------------------------------------------
 
@@ -4259,7 +4279,10 @@ class VaultStorage:
         ``unchanged`` (int), ``changed`` (list of ``{"doc_id", "name",
         "original_filename"}``), ``updated`` (list of updated document
         dicts), ``errors`` (list of ``{"doc_id", "original_filename",
-        "error"}`` for in-place updates that failed) and ``warnings`` (list
+        "error"}`` for in-place updates that failed; update failures only),
+        ``not_imported`` (list of ``{"original_filename", "error", "reason"}``
+        for NEW files whose add failed; ``reason`` is ``"tier_limit"`` for a
+        TierLimitError and ``"error"`` otherwise) and ``warnings`` (list
         of ``{"doc_id", "original_filename", "warning"}`` for files that were
         stored but whose text extraction failed or produced no text,
         SH-106651).
@@ -4270,11 +4293,13 @@ class VaultStorage:
         updated: List[Dict[str, Any]] = []
         changed: List[Dict[str, Any]] = []
         errors: List[Dict[str, Any]] = []
+        not_imported: List[Dict[str, Any]] = []
         warnings: List[Dict[str, Any]] = []
         unchanged = 0
         summary: Dict[str, Any] = {
             "imported": imported, "unchanged": 0, "changed": changed,
-            "updated": updated, "errors": errors, "warnings": warnings,
+            "updated": updated, "errors": errors, "not_imported": not_imported,
+            "warnings": warnings,
         }
 
         def _note_extraction_warning(doc: Dict[str, Any]) -> None:
@@ -4376,12 +4401,13 @@ class VaultStorage:
                         imported.append(result)
                         _note_extraction_warning(result)
                 except Exception as exc:
-                    # SH-106862 #4: a new-file add failure must surface in
-                    # `errors`, not vanish. The changed-file path already
-                    # records its failures; this branch did not.
-                    errors.append({
+                    # SH-106862 #4: a new-file add failure must surface, not
+                    # vanish. SH-109341: it lands in `not_imported` (no doc_id
+                    # exists); `errors` is reserved for in-place update failures.
+                    not_imported.append({
                         "original_filename": file_path.name,
                         "error": str(exc),
+                        "reason": "tier_limit" if isinstance(exc, TierLimitError) else "error",
                     })
                     continue
 

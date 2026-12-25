@@ -32,7 +32,7 @@ from mcp.server.fastmcp import FastMCP, Context
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .storage import (
-    VaultStorage, DiscoveryError,
+    VaultStorage, DiscoveryError, group_not_imported,
     HistoryDivergedError, RecoveryAbortedError, DocumentLockedError,
     LockUnusableError, HistoryBudgetExceededError,
     RICH_DOCUMENT_SUFFIXES, extraction_supported, MAX_FILE_SIZE,
@@ -2988,8 +2988,10 @@ def _format_import_dir_result(result: Dict[str, Any], vault_name: str, directory
     errors = result["errors"]
     warnings = result.get("warnings", [])
     unchanged = result["unchanged"]
+    not_imported = result.get("not_imported", [])
 
-    if not imported and not changed and not updated and not errors and unchanged == 0:
+    if (not imported and not changed and not updated and not errors
+            and not not_imported and unchanged == 0):
         return (f"No files imported from '{directory}'. "
                 "Check that the directory contains supported files under 30MB.")
 
@@ -3020,6 +3022,18 @@ def _format_import_dir_result(result: Dict[str, Any], vault_name: str, directory
         lines.append(f"Update failed ({len(errors)}):")
         for r in errors:
             lines.append(f"- {r['original_filename']} - doc_id {r['doc_id']} - {r['error']}")
+    if not_imported:
+        groups = group_not_imported(not_imported)
+        lines.append("")
+        lines.append(f"Not imported ({len(not_imported)}):")
+        for g in groups:
+            if g["count"] > 1:
+                lines.append(f"- {g['count']} files: {g['error']}")
+            else:
+                lines.append(f"- {g['files'][0]} - {g['error']}")
+        if any(g["reason"] == "tier_limit" for g in groups):
+            lines.append("The Free tier document cap stopped the import; "
+                         "those files were not stored.")
     if warnings:
         lines.append("")
         lines.append(f"Text extraction warnings ({len(warnings)}):")
