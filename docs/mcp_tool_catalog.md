@@ -495,6 +495,8 @@ Check the integrity of document version history and report any problems found. C
 
 **Key parameters:** `vault` (optional), `doc_id` (optional), `repair` (optional), `confirm` (optional), `pre_upgrade` (optional)
 
+This tool is annotated as a non-read-only (additive, non-destructive) tool, so MCP clients may ask for your approval before running it.
+
 ---
 
 ## Tier Management (3 tools)

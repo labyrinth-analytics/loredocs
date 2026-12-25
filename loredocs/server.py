@@ -2339,7 +2339,7 @@ class VaultVerifyInput(BaseModel):
 @mcp.tool(
     title="Verify Vault Integrity",
     name="vault_verify",
-    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+    annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 )
 async def vault_verify(
     ctx: Context,
