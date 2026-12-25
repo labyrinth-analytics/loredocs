@@ -223,7 +223,9 @@ plan -- Pro does not add any cloud component.
 After checkout, your license key is emailed automatically to the address you used at checkout, usually within a few minutes. Questions: info@labyrinthanalyticsconsulting.com.
 
 Free tier limits are enforced before writes; Pro removes them. Check your current tier
-and usage anytime with `vault_tier_status`. Activate a Pro license with `vault_set_tier`.
+and usage anytime with `vault_tier_status`. In the Claude Code plugin, paste your license key into the
+plugin settings; other installs set `LOREDOCS_PRO`. See
+[INSTALL.md](INSTALL.md#plugin-settings-pro-license-key-and-notion-token). Then confirm Pro with `vault_set_tier`.
 
 > The Pro semantic features use a local embedding model (BGE-small-en-v1.5) and the
 > LanceDB index -- still no data leaves your machine.
