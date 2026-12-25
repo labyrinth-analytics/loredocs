@@ -84,8 +84,9 @@ skill handles the switch transparently.
   you moved the plugin or changed the home directory, run `loredocs-cli vault list`
   to verify the DB is accessible.
 
-- **Free tier limits.** Free: 3 vaults, 50 documents per vault, 1 MB per document.
-  Pro ($9/mo): unlimited. Check your usage with `vault_tier_status()`.
+- **Free tier limits.** Free: 3 vaults, 50 documents per vault, 500 MB of storage, 5 versions
+  per document. Pro ($9/mo): unlimited vaults, documents, and storage; 100 versions per
+  document. Check your usage with `vault_tier_status()`.
 
 - **Semantic search requires Pro.** `vault_search` with `semantic=true` requires LoreDocs Pro.
   Free tier uses FTS5 keyword search, which is fast and covers most use cases.

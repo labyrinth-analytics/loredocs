@@ -505,7 +505,7 @@ This tool is annotated as a non-read-only (additive, non-destructive) tool, so M
 
 ### `vault_tier_status`
 
-Show your current tier (Free or Pro) and usage vs. limits. Free tier allows up to 3 vaults. On Pro it also reports semantic index coverage -- how many documents are indexed, how many are indexable, and whether the two are in sync -- so you can spot a stale index without running a search.
+Show your current tier (Free or Pro) and usage vs. limits, including how many versions per document and how much version history per vault LoreDocs keeps. Free tier allows up to 3 vaults. On Pro it also reports semantic index coverage -- how many documents are indexed, how many are indexable, and whether the two are in sync -- so you can spot a stale index without running a search.
 
 **When Claude uses it:** When you ask "what tier am I on?", "how many vaults can I create?", or "is my search index up to date?"
 

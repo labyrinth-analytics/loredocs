@@ -125,4 +125,4 @@ Connect related docs across vaults:
 - `vault_set_tier("pro", license_key="...")` - Activate Pro or Team tier
 - `get_license_tier()` - Check current tier and license key status
 
-**Free tier limits**: 3 vaults, 50 docs/vault, 1 MB/doc. Pro ($9/mo): unlimited.
+**Free tier limits**: 3 vaults, 50 docs/vault, 500 MB storage, 5 versions/doc. Pro ($9/mo): unlimited vaults, docs, and storage; 100 versions/doc.

@@ -10,7 +10,10 @@ Free tier limits (enforced):
   - Max 500 MB total storage
   - Max 5 versions per document
 
-Pro tier: unlimited on all dimensions.
+Pro tier: unlimited vaults, documents and storage. Version history is bounded
+on both tiers by version_storage (Pro: 100 versions per document, 5 GB of
+history per vault), so None in PRO_LIMITS.max_versions_per_doc means "never
+blocks a save": at the version cap the oldest version is rotated out.
 """
 
 import json
@@ -41,6 +44,11 @@ try:
     from .license import upgrade_hint, upgrade_url
 except ImportError:
     from license import upgrade_hint, upgrade_url  # noqa: F401 -- direct import fallback
+
+try:
+    from .version_storage import _compute_history_budget, _compute_retention_depth
+except ImportError:
+    from version_storage import _compute_history_budget, _compute_retention_depth
 
 
 @dataclass
@@ -360,7 +368,7 @@ class TierEnforcer:
 
     def _upgrade_hint(self) -> str:
         return upgrade_hint(
-            "Upgrade to Pro for unlimited usage: "
+            "Upgrade to Pro for unlimited vaults, documents, and storage: "
             "{url} -- then use vault_set_tier with tier='pro' "
             "to activate your license."
         )
@@ -443,6 +451,15 @@ class TierEnforcer:
         )
         storage_used_mb = round(total_bytes / (1024 * 1024), 2)
 
+        # A mistyped override must not break callers that only need is_pro
+        # (semantic search, index rebuild), so report it instead of raising.
+        versions_limit = history_mb_limit = history_limit_error = None
+        try:
+            versions_limit = _compute_retention_depth(tier)
+            history_mb_limit = _compute_history_budget(tier) // (1024 * 1024)
+        except ValueError as exc:
+            history_limit_error = str(exc)
+
         result = {
             "tier": tier,
             "vault_count": vault_count,
@@ -452,9 +469,12 @@ class TierEnforcer:
             "storage_limit_mb": storage_limit_mb,
             "storage_usage_pct": _pct(total_bytes, lim.max_storage_bytes),
             "docs_per_vault_limit": lim.max_docs_per_vault,
-            "versions_per_doc_limit": lim.max_versions_per_doc,
+            "versions_per_doc_limit": versions_limit,
+            "history_mb_per_vault_limit": history_mb_limit,
             "is_pro": tier == TIER_PRO,
         }
+        if history_limit_error:
+            result["history_limit_error"] = history_limit_error
         if tier != TIER_PRO and upgrade_url() is not None:
             result["upgrade_url"] = upgrade_url()
         return result

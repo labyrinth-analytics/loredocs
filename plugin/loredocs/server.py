@@ -45,6 +45,7 @@ from .tiers import (
     save_tool_groups,
     TIER_LIMITS,
 )
+from .version_storage import PRO_RETENTION_DEPTH
 from .tool_groups import (
     TOOL_GROUPS,
     ALWAYS_ON,
@@ -3506,7 +3507,7 @@ async def vault_tier_status(
     if params.response_format == ResponseFormat.JSON:
         return json.dumps(status, indent=2)
 
-    tier_label = "Pro (unlimited)" if status["is_pro"] else "Free"
+    tier_label = "Pro" if status["is_pro"] else "Free"
     lines = [
         "# LoreDocs Tier Status",
         "",
@@ -3539,10 +3540,13 @@ async def vault_tier_status(
         f"- **Docs per vault:** "
         f"{doc_limit if doc_limit is not None else 'unlimited'}"
     )
-    lines.append(
-        f"- **Versions per doc:** "
-        f"{ver_limit if ver_limit is not None else 'unlimited'}"
-    )
+    if status.get("history_limit_error"):
+        lines.append(f"- **Version history limits:** {status['history_limit_error']}")
+    else:
+        lines.append(f"- **Versions per doc:** {ver_limit}")
+        lines.append(
+            f"- **Version history per vault:** {status['history_mb_per_vault_limit']} MB"
+        )
 
     cov = status.get("semantic_index_coverage")
     if cov:
@@ -3557,7 +3561,9 @@ async def vault_tier_status(
             "",
             "## Upgrade to Pro",
             "",
-            "Pro tier removes all limits. Use `vault_set_tier` with `tier='pro'` "
+            "Pro removes the vault, document, and storage limits and keeps "
+            f"{PRO_RETENTION_DEPTH} versions per document. "
+            "Use `vault_set_tier` with `tier='pro'` "
             "to activate your license after purchase.",
         ]
 
@@ -3585,7 +3591,8 @@ class VaultSetTierInput(BaseModel):
 async def vault_set_tier(ctx: Context, tier: str) -> str:
     """Activate a tier (free or pro) for LoreDocs.
 
-    Pro tier removes all vault, document, storage, and version limits.
+    Pro tier removes the vault, document, and storage limits and keeps
+    100 versions per document (Free keeps 5).
     After purchasing a Pro license, set LOREDOCS_PRO=<your-license-key> in
     your environment and restart the server, then call this tool with tier='pro'
     to persist the Pro tier. Reverting to tier='free' re-enables limits (but
@@ -3628,7 +3635,10 @@ async def vault_set_tier(ctx: Context, tier: str) -> str:
 
     limits = TIER_LIMITS[params.tier]
     if limits.is_unlimited():
-        summary = "All limits removed. Enjoy unlimited vaults, documents, and storage."
+        summary = (
+            "Unlimited vaults, documents, and storage, with "
+            f"{PRO_RETENTION_DEPTH} versions kept per document by default."
+        )
     else:
         summary = (
             f"Free tier active. Limits: {limits.max_vaults} vaults, "

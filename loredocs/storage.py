@@ -2410,8 +2410,8 @@ class VaultStorage:
                         f"Vault history budget exceeded: current="
                         f"{current_history_bytes} bytes, archived content="
                         f"{outgoing_current_bytes} bytes, cap={cap} bytes. "
-                        f"Remove old versions"
-                        + _upgrade_hint_text(" or upgrade tier") + "."
+                        f"Set LOREDOCS_HISTORY_BUDGET_MB to a larger number "
+                        f"of megabytes and restart the server."
                     )
 
                 from_version = version_count  # current version to archive
@@ -2815,10 +2815,16 @@ class VaultStorage:
         # Return fresh metadata
         result = self.get_document(doc_id)
         if version_rotated and result:
-            result['version_rotated_warning'] = (
-                'Free-tier version cap reached; oldest version rotated out.'
-                + _upgrade_hint_text(' Upgrade to Pro for unlimited version history.')
-            )
+            pro_depth = _compute_retention_depth(TIER_PRO)
+            if tier == TIER_PRO:
+                warning = 'Version cap reached; oldest version rotated out.'
+            else:
+                warning = 'Free-tier version cap reached; oldest version rotated out.'
+            warning += f' LoreDocs keeps {depth} versions per document.'
+            if depth < pro_depth:
+                warning += _upgrade_hint_text(
+                    f' Upgrade to Pro to keep {pro_depth} versions per document.')
+            result['version_rotated_warning'] = warning
         if extraction_warning and result:
             result["extraction_warning"] = extraction_warning
         return result
