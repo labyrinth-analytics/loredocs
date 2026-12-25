@@ -236,7 +236,7 @@ Find all documents with a specific tag, across one vault or all vaults.
 
 ### `vault_rebuild_index`
 
-Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this after first installing Pro dependencies (`pip install loredocs[pro]`) or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable. The rebuild also regenerates keyword co-occurrence document links and removes old similarity links from earlier versions; links you created yourself with `vault_link_doc` are kept.
+Rebuild the LanceDB semantic search index from all stored documents. Pro only. Run this once after activating Pro, or after restoring from backup. New documents added after install are indexed automatically; existing documents need this one-time rebuild to become semantically searchable. The rebuild also regenerates keyword co-occurrence document links and removes old similarity links from earlier versions; links you created yourself with `vault_link_doc` are kept.
 
 **When Claude uses it:** When you say "rebuild the search index" or after upgrading to Pro and existing documents are not returning semantic results.
 
@@ -453,9 +453,11 @@ model: pages are fetched and stored as LoreDocs documents at import time. There
 is no live sync -- later edits in Notion do not propagate. Large imports are
 resumable from a checkpoint file if interrupted.
 
-Requires a Notion integration token. In the Claude Code plugin, fill in
-**Notion integration token** in the plugin settings and restart Claude Code; the
-tool appears only while that setting is filled in. In other installs, store it in your OS keychain with
+Requires a Notion integration token and the optional `notion` extra
+(`loredocs[notion]`). The marketplace plugin does not include that extra, so this
+tool does not appear there; use the export import described in
+[INSTALL.md](../INSTALL.md#notion-export-import) instead. In a Python environment
+where you installed `loredocs[notion]`, store the token in your OS keychain with
 `python -m loredocs.cli set-notion-token` (remove it with `clear-notion-token`);
 `python -m loredocs.cli check-notion` reports readiness.
 

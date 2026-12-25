@@ -12,12 +12,14 @@ LoreDocs gives Claude persistent access to your project documentation -- specs, 
 
 **Prerequisites:** [uv](https://docs.astral.sh/uv/getting-started/installation/) (fast Python package manager).
 
-```bash
-# Install uv: https://docs.astral.sh/uv/getting-started/installation/
-# Clone and install
-cd /path/to/loredocs
-uv sync
+In Claude Code, add the Labyrinth Analytics marketplace and install LoreDocs:
+
 ```
+/plugin marketplace add labyrinth-analytics/claude-plugins
+/plugin install loredocs@labyrinth-analytics-claude-plugins
+```
+
+Then restart Claude Code. For a guided first run, see the [Quickstart](docs/quickstart.md).
 
 For detailed installation instructions, see [INSTALL.md](INSTALL.md).
 
@@ -27,14 +29,10 @@ For detailed installation instructions, see [INSTALL.md](INSTALL.md).
 
 ### Claude Code (Terminal)
 
+Install the plugin as shown in Quick Start. To load a cloned copy for one session only:
+
 ```bash
 claude --plugin-dir /path/to/loredocs
-```
-
-Or inside an existing session:
-
-```
-/plugin add /path/to/loredocs
 ```
 
 Once loaded, Claude has access to all <!-- mcp-tool-count:user_facing -->51<!-- /mcp-tool-count --> LoreDocs MCP tools automatically. Ask Claude to "create a vault for this project" or "find the architecture doc" and it uses the tools on its own.
@@ -92,7 +90,7 @@ After installing, verify LoreDocs is working by asking Claude:
 
 > "Run `vault_list` and show me the results."
 
-If you see a list of vaults (or an empty list if this is your first time), LoreDocs is connected. If you get an error about missing tools, re-run `uv sync` and reload the plugin.
+If you see a list of vaults (or an empty list if this is your first time), LoreDocs is connected. If you get an error about missing tools, check that `uvx --version` works in your terminal, then restart Claude Code.
 
 ## Recommended CLAUDE.md Setup
 
@@ -223,9 +221,7 @@ plan -- Pro does not add any cloud component.
 After checkout, your license key is emailed automatically to the address you used at checkout, usually within a few minutes. Questions: info@labyrinthanalyticsconsulting.com.
 
 Free tier limits are enforced before writes; Pro removes them. Check your current tier
-and usage anytime with `vault_tier_status`. In the Claude Code plugin, paste your license key into the
-plugin settings; other installs set `LOREDOCS_PRO`. See
-[INSTALL.md](INSTALL.md#plugin-settings-pro-license-key-and-notion-token). Then confirm Pro with `vault_set_tier`.
+and usage anytime with `vault_tier_status`. Activate a Pro license with `vault_set_tier`.
 
 > The Pro semantic features use a local embedding model (BGE-small-en-v1.5) and the
 > LanceDB index -- still no data leaves your machine.
@@ -358,7 +354,7 @@ SQLite. Neither sends anything to an external server.
 - Python 3.11-3.14
 - macOS or Linux
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) package manager
-- `mcp` and `pydantic` (auto-installed by `uv sync`)
+- Python packages are downloaded automatically by `uvx` on first start
 
 ## Supported Storage Substrates
 
@@ -415,10 +411,10 @@ Full privacy policy: https://labyrinthanalyticsconsulting.com/privacy
 ## Troubleshooting
 
 **MCP tools not showing up in Claude Code?**
-Make sure you ran `uv sync` first. The virtual environment must exist with dependencies installed.
+Run `/mcp` to see whether `loredocs` is listed. Check that `uvx --version` works in your terminal, then restart Claude Code. The first start can take a minute while `uvx` downloads the package.
 
 **"No module named 'mcp'" error?**
-The `.mcp.json` points to the virtual environment's Python. If you moved the folder, re-run `uv sync`.
+The server is running from an incomplete environment. Run `uvx --refresh loredocs==<version>` with the version your configuration pins, then restart your client.
 
 **Cowork can't see docs saved in Code?**
 Ask Claude to "mount my ~/.loredocs folder" so Cowork can access the shared database.

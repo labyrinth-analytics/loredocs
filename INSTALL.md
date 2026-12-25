@@ -103,33 +103,6 @@ Add the Labyrinth Analytics plugin marketplace, then install LoreDocs from it:
 
 Then restart Claude Code or Cowork. LoreDocs MCP tools will be available in your next session.
 
-### Plugin settings: Pro license key and Notion token
-
-The plugin has two optional settings. Leave both empty to use the Free tier without Notion import.
-
-| Setting | What it is for |
-|---------|----------------|
-| **LoreDocs Pro license key** | Unlocks Pro features |
-| **Notion integration token** | Turns on importing directly from Notion |
-
-To fill them in from Claude Code:
-
-1. Type `/plugin` and open the **Installed** tab.
-2. Select **loredocs**, then **Configure options**.
-3. Paste the values you need and save.
-4. Restart Claude Code.
-
-Both values are marked sensitive, so Claude Code keeps them in its credential store, not in
-`settings.json`. To see which ones are set without showing their values, run:
-
-```bash
-claude plugin configure loredocs@labyrinth-analytics-claude-plugins
-```
-
-The plugin reads the Notion token only from this setting. It does not read a token from your
-environment or your system keychain. The `LOREDOCS_PRO` steps later in this guide are for
-installs that do not use the plugin.
-
 ---
 
 ## Option C: Developer Install
@@ -143,8 +116,9 @@ bash install.sh
 ```
 
 The installer will:
-1. Check that `uv` is available (nothing is pip-installed)
-2. Install the LoreDocs package and all dependencies
+1. Check that Python 3 is available
+2. Create a virtual environment at `.venv/` in the cloned folder and install the LoreDocs package
+   and its dependencies there
 3. Verify the entry point binary was created
 4. Create the database directory at `~/.loredocs/`
 
@@ -425,17 +399,6 @@ Claude will use the file-based ingest feature to load the document directly from
 
 ---
 
-### Direct import from Notion
-
-LoreDocs can also fetch pages and databases from Notion itself, using a Notion integration token.
-In the Claude Code plugin, fill in the token as described in
-[Plugin settings](#plugin-settings-pro-license-key-and-notion-token). For other installs, see
-`vault_import_notion` in the [MCP Tool Catalog](docs/mcp_tool_catalog.md#vault_import_notion).
-Ask Claude "can I import from Notion?" to check whether it is ready. To import without a token, use
-the export steps below.
-
----
-
 ### Notion export import
 
 1. In Notion, open the page or database you want to export. Click the `...` menu, choose **Export**, and select **Markdown & CSV** format. Download and extract the ZIP file to a local directory.
@@ -513,8 +476,7 @@ uvx --refresh loredocs==<version>
 ```
 
 Use the same version your client is configured with (see `.mcp.json`). There is
-no `.venv/` to delete: since the unified-uvx release, nothing is pip-installed
-into the source tree.
+no `.venv/` to delete, unless you used the developer install (Option C).
 
 **`$HOME` or `~` not expanding in settings.json**
 
@@ -526,9 +488,8 @@ Claude Code does not expand shell variables in `settings.json`. Replace any `~` 
 
 The free tier limits the number of vaults and documents. When you reach the limit,
 tools return a message with the upgrade link. After checkout your Pro license key is
-emailed automatically to your checkout address, usually within a few minutes. In the Claude Code
-plugin, paste it into the [plugin settings](#plugin-settings-pro-license-key-and-notion-token).
-Otherwise, re-run `claude mcp add --scope user` with `--env=LOREDOCS_PRO=<your-key>` included.
+emailed automatically to your checkout address, usually within a few minutes; then re-run
+`claude mcp add --scope user` with `--env=LOREDOCS_PRO=<your-key>` included.
 
 **"loredocs stopped running" banner in Claude Desktop (or "Server disconnected" in Claude Code)**
 

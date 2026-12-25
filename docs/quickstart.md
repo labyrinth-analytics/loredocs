@@ -6,78 +6,43 @@ Get LoreDocs running in under 5 minutes. By the end, you will have a searchable 
 
 ## Prerequisites
 
-- Python 3.11-3.14
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) package manager (recommended) or pip
-- One of: Claude Code, Cowork, Cursor, OpenAI Codex, or Hermes Agent installed
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which provides `uvx`
+- Claude Code
 
-Check your Python version:
+LoreDocs runs through `uvx`, which downloads a pinned copy of the server from
+[PyPI](https://pypi.org/project/loredocs/) and manages its own Python. Check that it is
+available:
 
+```bash
+uvx --version
 ```
-$ python3 --version
-Python 3.11.9
-```
 
-If you see 3.11 through 3.14, you are good to go.
+Using Cowork, Claude Desktop, Cursor, OpenAI Codex, or Hermes Agent? Follow the
+[INSTALL Guide](../INSTALL.md) for that client, then come back to Step 3.
 
 ---
 
-## Step 1: Get the Source
+## Step 1: Install the Plugin
 
-Clone or download LoreDocs:
+In Claude Code, add the Labyrinth Analytics marketplace and install LoreDocs:
 
-```bash
-git clone https://github.com/labyrinth-analytics/loredocs.git
-cd loredocs
 ```
-
----
-
-## Step 2: Install
-
-Using uv (recommended):
-
-```bash
-uv venv
-uv pip install -e .
-```
-
-Or using pip:
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -e .
+/plugin marketplace add labyrinth-analytics/claude-plugins
+/plugin install loredocs@labyrinth-analytics-claude-plugins
 ```
 
 ---
 
-## Step 3: Connect to Claude Code
+## Step 2: Restart Claude Code
 
-Add LoreDocs as an MCP server:
-
-```bash
-claude mcp add loredocs -- /path/to/loredocs/.venv/bin/python -m loredocs.server
-```
-
-Replace `/path/to/loredocs` with the actual path where you cloned the repo.
-
-Or add it manually to `~/.claude/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "loredocs": {
-      "command": "/path/to/loredocs/.venv/bin/python",
-      "args": ["-m", "loredocs.server"]
-    }
-  }
-}
-```
+Quit Claude Code and start it again. The first start can take a minute while `uvx`
+downloads the package.
 
 ---
 
-## Step 4: Verify It Works
+## Step 3: Verify It Works
 
-Start Claude Code and ask:
+Ask Claude:
 
 > "Run vault_list and show me the results."
 
@@ -85,7 +50,7 @@ You should see either a list of vaults (if you have used LoreDocs before) or an 
 
 ---
 
-## Step 5: Create Your First Vault
+## Step 4: Create Your First Vault
 
 Ask Claude:
 
@@ -95,7 +60,7 @@ You should see a confirmation with the new vault ID.
 
 ---
 
-## Step 6: Add a Document
+## Step 5: Add a Document
 
 Ask Claude:
 
@@ -103,7 +68,7 @@ Ask Claude:
 
 ---
 
-## Step 7: Search Your Vault
+## Step 6: Search Your Vault
 
 Ask Claude:
 
@@ -144,17 +109,17 @@ you do not need to configure anything.
 
 ## Troubleshooting
 
-**"No matching distribution found for loredocs"** -- LoreDocs is not published to PyPI yet. Use the developer install (Step 2 above).
+**LoreDocs tools not showing up?** -- Run `/mcp` in Claude Code and look for `loredocs`. If it is missing or failed, check that `uvx --version` works in your terminal, then restart Claude Code.
 
-**MCP tools not showing up?** -- Make sure the path in your settings.json points to the correct `.venv/bin/python` inside the LoreDocs directory.
+**Added LoreDocs to `~/.claude/settings.json` by hand?** -- Claude Code does not load MCP servers from that file. Install the plugin as in Step 1, or use `claude mcp add` as described in the [INSTALL Guide](../INSTALL.md#connecting-to-claude-code-for-option-bc-installs).
 
-**PDF or DOCX files not searchable?** -- Install the extraction libraries: `uv pip install pdfplumber python-docx openpyxl python-pptx`
+For anything else, see [Troubleshooting](../INSTALL.md#troubleshooting) in the INSTALL Guide.
 
 ---
 
 ## Free Tier Limits
 
-LoreDocs is free for up to 3 vaults. If you need more, upgrade to Pro with a license key. Check your status anytime by asking Claude:
+The Free tier includes 3 vaults, 50 documents per vault, and 500 MB of storage. Pro removes those limits. Check your status anytime by asking Claude:
 
 > "What tier am I on in LoreDocs?"
 
