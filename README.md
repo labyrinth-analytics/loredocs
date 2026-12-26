@@ -1,4 +1,4 @@
-# LoreDocs v0.1.37
+# LoreDocs v0.1.38
 
 [![labyrinth-analytics/loredocs MCP server](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs/badges/score.svg)](https://glama.ai/mcp/servers/labyrinth-analytics/loredocs)
 
@@ -458,32 +458,27 @@ The script auto-discovers the database at `~/.loredocs/loredocs.db` (or pass `--
 
 <!-- WHATS_NEW:START -->
 
-## v0.1.37 (2026-12-18)
-
-### Added
-
-- LoreDocs now checks PyPI once at startup and tells you when a newer release
-  is out. If your config pins an older version, the message shows the pin to
-  change. To turn the check off, set `LOREDOCS_DISABLE_UPDATE_CHECK=1`.
-- The fallback script can now link and unlink documents, record a Claude
-  Project on a vault, and link LoreConvo sessions to documents, matching the
-  MCP tools.
+## v0.1.38 (2026-12-25)
 
 ### Changed
 
-- `vault_find_related` now uses keyword co-occurrence and your own links only.
-  Automatic similarity-based links are no longer created. To clear old
-  similarity links, run `vault_rebuild_index` or the `loredocs-relink-autolinks`
-  command.
-- Related-document results now show one entry per report family: dated or
-  numbered copies of the same report collapse to the newest, so the top
-  results cover different subjects. Links you created yourself are unchanged.
-- The daily license-revocation check can no longer be turned off. The check
-  still sends nothing about you, your license, or your vaults.
+- `vault_verify` is no longer marked read-only, because its repair option can write. Your client may
+  now ask before running it.
 
 ### Fixed
 
-- Secret redaction now also catches temporary AWS access key IDs.
+- Importing a folder with more files than the Free tier allows (50 documents per vault) no longer
+  ends in an error. You now get the full report: what was imported, how many files were not, and why.
+- Install commands shown in error messages now name the right command and version.
+- LoreDocs now states its version history limits correctly. Free keeps 5 versions per document and Pro
+  keeps 100, with up to 1 GB of history per vault on Free and 5 GB on Pro. Some messages and docs
+  called Pro history unlimited. The limits themselves have not changed.
+
+### Documented
+
+- The Hermes guide now lists the two network requests LoreDocs makes at startup.
+- The Quickstart now installs LoreDocs from the Labyrinth Analytics marketplace. The old steps were out
+  of date.
 
 <!-- WHATS_NEW:END -->
 

@@ -4,7 +4,7 @@
     "loredocs": {
       "command": "uvx",
       "args": [
-        "loredocs==0.1.37"
+        "loredocs==0.1.38"
       ],
       "env": {
         "LOREDOCS_PRO": ""

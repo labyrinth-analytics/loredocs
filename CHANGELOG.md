@@ -7,6 +7,41 @@ This file starts at v0.1.23. Earlier releases have customer-facing notes in
 `docs/CHANGELOG.md` only; no technical record was kept before this point and
 none has been reconstructed.
 
+## v0.1.38 (2026-12-25)
+
+### Fixed: import report past the Free cap (SH-109341)
+
+- `import_directory_detailed` returns new-file failures in `not_imported` (`original_filename`, `error`,
+  `reason`), separate from `errors`, which now holds in-place update failures only. The formatter read
+  `doc_id` on every error and raised `KeyError`. `storage.group_not_imported` groups the entries for
+  both the MCP tool and `scripts/query_loredocs.py`.
+
+### Fixed: history limit text (SH-109411)
+
+- `TierEnforcer.status_dict` reads `versions_per_doc_limit` from `version_storage` and adds
+  `history_mb_per_vault_limit`, both including environment overrides. A mistyped override is returned as
+  `history_limit_error` instead of raising.
+- `vault_tier_status`, `vault_set_tier`, the rotation warning and the upgrade hints state those limits.
+  The history-size error names `LOREDOCS_HISTORY_BUDGET_MB`.
+- Skill files no longer claim a 1 MB per-document limit; the per-file limit is 30 MB.
+
+### Changed: generated `plugin/` build only, not what the marketplace installs yet (SH-108961, SH-109188, SH-109209, SH-109216, SH-109256)
+
+- New `loredocs/credentials.py` is the only place that reads the admin, UI and Notion tokens. The plugin
+  build replaces it with a variant that reads only the `notion_token` userConfig setting: no admin
+  token, no UI token, no keychain. `plugin/.mcp.json` maps `LOREDOCS_PRO` to
+  `${user_config.pro_license_key}`. `plugin/pyproject.toml` adds `notion-client==2.3.0`.
+
+### Changed: tool annotation (SH-108285)
+
+- `vault_verify` sets `readOnlyHint=False`; its repair, confirm and pre-upgrade paths write.
+
+### Changed: shipped text and dependencies (SH-108962, SH-108107, SH-109024)
+
+- Unpinned install commands removed from shipped text; the remaining ones name the running version.
+- `requirements-lock.txt` refreshed (`filelock` 4.7.0).
+- `plugin/` regenerated; its `uv.lock` is under the 256 KB file limit.
+
 ## v0.1.37 (2026-12-18)
 
 ### Added: fallback script linking operations (SH-108896)

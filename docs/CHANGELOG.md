@@ -4,6 +4,28 @@ What changed in each release, written for users (not developers).
 
 ---
 
+## v0.1.38 (2026-12-25)
+
+### Changed
+
+- `vault_verify` is no longer marked read-only, because its repair option can write. Your client may
+  now ask before running it.
+
+### Fixed
+
+- Importing a folder with more files than the Free tier allows (50 documents per vault) no longer
+  ends in an error. You now get the full report: what was imported, how many files were not, and why.
+- Install commands shown in error messages now name the right command and version.
+- LoreDocs now states its version history limits correctly. Free keeps 5 versions per document and Pro
+  keeps 100, with up to 1 GB of history per vault on Free and 5 GB on Pro. Some messages and docs
+  called Pro history unlimited. The limits themselves have not changed.
+
+### Documented
+
+- The Hermes guide now lists the two network requests LoreDocs makes at startup.
+- The Quickstart now installs LoreDocs from the Labyrinth Analytics marketplace. The old steps were out
+  of date.
+
 ## v0.1.37 (2026-12-18)
 
 ### Added
